@@ -21,10 +21,7 @@ from Pyxsim import testers
     [
         "i2s_2ch",
         "i2s_4ch",
-        pytest.param(
-            "i2s_4ch_mono_in",
-            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #608"),
-        ),
+        "i2s_4ch_mono_in",
         pytest.param(
             "tdm_8ch_equal",
             marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #609"),
@@ -76,7 +73,6 @@ def test_i2s_src(config, options, capfd):
     assert result
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #608")
 def test_tdm_mono_in_rejected(tmp_path):
     """I2S_DOWNSAMPLE_MONO_IN=1 with XUA_PCM_FORMAT_TDM and AUD_TO_USB_RATIO=3
     must be rejected at preprocessing time by xua_conf_default.h."""
