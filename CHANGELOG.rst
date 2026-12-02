@@ -8,6 +8,9 @@ UNRELEASED
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,
     at 8 kHz and 16 kHz on high-speed USB (and at 24 kHz with small subslot
     and channel counts)
+  * FIXED:     I2S output up-sampling (``AUD_TO_USB_RATIO`` of 3) using one
+    delay line for both channels of an I2S data line, so that the two channels
+    were mixed and incorrectly filtered
   * CHANGED:   Improve documentation for audio clock and port configuration
   * CHANGED:   Mixer configuration defines renamed for consistency with the
     other lib_xua options: ``MIXER`` -> ``XUA_MIXER_EN``, ``MAX_MIX_COUNT`` ->
