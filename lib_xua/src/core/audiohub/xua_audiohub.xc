@@ -369,13 +369,13 @@ unsigned static AudioHub_MainLoop(chanend ?c_aud, chanend ?c_spd_out
 #if (AUD_TO_USB_RATIO > 1)
                     if (0 == audioToUsbRatioCounter)
                     {
-                        samplesOut[frameCount+i] = src_us3_voice_input_sample(i2sOutUs3.delayLine[i],
+                        samplesOut[frameCount+i] = src_us3_voice_input_sample(i2sOutUs3.delayLine[frameCount+i],
                                                                               src_ff3v_fir_coefs[2],
                                                                               samplesOut[frameCount+i]);
                     }
                     else /* audioToUsbRatioCounter == 1 or 2 */
                     {
-                        samplesOut[frameCount+i] = src_us3_voice_get_next_sample(i2sOutUs3.delayLine[i],
+                        samplesOut[frameCount+i] = src_us3_voice_get_next_sample(i2sOutUs3.delayLine[frameCount+i],
                                                                                  src_ff3v_fir_coefs[2-audioToUsbRatioCounter]);
                     }
 #endif /* (AUD_TO_USB_RATIO > 1) */
@@ -496,13 +496,13 @@ unsigned static AudioHub_MainLoop(chanend ?c_aud, chanend ?c_spd_out
 #if (AUD_TO_USB_RATIO > 1)
                     if (audioToUsbRatioCounter == 0)
                     {
-                        samplesOut[frameCount+i] = src_us3_voice_input_sample(i2sOutUs3.delayLine[i],
+                        samplesOut[frameCount+i] = src_us3_voice_input_sample(i2sOutUs3.delayLine[frameCount+i],
                                                                               src_ff3v_fir_coefs[2],
                                                                               samplesOut[frameCount+i]);
                     }
                     else
                     { /* audioToUsbRatioCounter is 1 or 2 */
-                        samplesOut[frameCount+i] = src_us3_voice_get_next_sample(i2sOutUs3.delayLine[i],
+                        samplesOut[frameCount+i] = src_us3_voice_get_next_sample(i2sOutUs3.delayLine[frameCount+i],
                                                                                  src_ff3v_fir_coefs[2-audioToUsbRatioCounter]);
                     }
 #endif /* (AUD_TO_USB_RATIO > 1) */
