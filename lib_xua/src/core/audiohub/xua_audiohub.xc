@@ -330,21 +330,23 @@ unsigned static AudioHub_MainLoop(chanend ?c_aud, chanend ?c_spd_out
                     int chanIndex = ((frameCount-2) & (I2S_CHANS_PER_FRAME-1)) + i; // channels 0, 2, 4.. on each line.
 
 #if (AUD_TO_USB_RATIO > 1)
+                    /* In mono mode there is one down-sampler per data line */
+                    int dsIndex = I2S_DOWNSAMPLE_MONO_IN ? (i / I2S_CHANS_PER_FRAME) : chanIndex;
                     if ((AUD_TO_USB_RATIO - 1) == audioToUsbRatioCounter)
                     {
                         samplesIn[buffIndex][chanIndex] =
                             src_ds3_voice_add_final_sample(
-                                i2sInDs3Sum[chanIndex],
-                                i2sInDs3.delayLine[chanIndex][audioToUsbRatioCounter],
+                                i2sInDs3Sum[dsIndex],
+                                i2sInDs3.delayLine[dsIndex][audioToUsbRatioCounter],
                                 src_ff3v_fir_coefs[audioToUsbRatioCounter],
                                 sample);
                     }
                     else
                     {
-                        i2sInDs3Sum[chanIndex] =
+                        i2sInDs3Sum[dsIndex] =
                             src_ds3_voice_add_sample(
-                                i2sInDs3Sum[chanIndex],
-                                i2sInDs3.delayLine[chanIndex][audioToUsbRatioCounter],
+                                i2sInDs3Sum[dsIndex],
+                                i2sInDs3.delayLine[dsIndex][audioToUsbRatioCounter],
                                 src_ff3v_fir_coefs[audioToUsbRatioCounter],
                                 sample);
                     }
