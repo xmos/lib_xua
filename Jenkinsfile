@@ -227,6 +227,10 @@ pipeline {
                   createVenv(reqFile: "requirements.txt")
                   withVenv {
                     dir("xua_sim_tests") {
+                      dir("test_i2s_src") {
+                        xcoreBuild(archiveBins: false)
+                      }
+
                       sh 'cmake -G "Unix Makefiles" -B build'
 
                       // XEs for MIDI tests are shared, so need to be built first
