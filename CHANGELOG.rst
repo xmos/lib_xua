@@ -11,6 +11,9 @@ UNRELEASED
   * FIXED:     I2S output up-sampling (``AUD_TO_USB_RATIO`` of 3) using one
     delay line for both channels of an I2S data line, so that the two channels
     were mixed and incorrectly filtered
+  * FIXED:     Stack corruption from the I2S input down-sampler with
+    ``I2S_DOWNSAMPLE_MONO_IN`` and more than one ADC data line, and the
+    TDM check for ``I2S_DOWNSAMPLE_MONO_IN`` never firing
   * CHANGED:   Improve documentation for audio clock and port configuration
   * CHANGED:   Mixer configuration defines renamed for consistency with the
     other lib_xua options: ``MIXER`` -> ``XUA_MIXER_EN``, ``MAX_MIX_COUNT`` ->
