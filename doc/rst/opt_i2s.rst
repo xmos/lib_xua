@@ -27,14 +27,35 @@ I²S/TDM is typically fundamental to most products and is built into the ``XUA_A
    * - ``XUA_PCM_FORMAT``
      - Enables either TDM or I2S mode
      - ``XUA_PCM_FORMAT_I2S``
+   * - ``I2S_CHANS_PER_FRAME``
+     - Number of channels per serial audio frame on each data line
+     - ``2`` for I²S, ``8`` for TDM
    * - ``CODEC_MASTER``
      - Sets if `xcore` is I2S master or slave
      - ``0`` (`xcore` is master)
    * - ``XUA_I2S_N_BITS``
      - I2S/TDM word length (16, 32-bit supported)
      - ``32``
+   * - ``AUD_TO_USB_RATIO``
+     - Ratio of the I²S/TDM frame rate to the USB Audio sample rate (``1`` or ``3``)
+     - ``1``
 
 |endfullwidth|
+
+Sample rate conversion
+----------------------
+
+Set ``AUD_TO_USB_RATIO`` to ``3`` to run the serial audio interface at three times the USB Audio sample rate.
+AudioHub upsamples each playback channel before sending samples to the DAC and downsamples captured audio
+for USB. Add ``lib_src`` to the application's ``APP_DEPENDENT_MODULES`` to enable this configuration.
+The default value of ``1`` uses the same rate on both sides and disables conversion.
+
+``MIN_FREQ``, ``MAX_FREQ`` and ``DEFAULT_FREQ`` still specify USB Audio sample rates. For example, a USB
+Audio stream at 16 kHz uses a 48 kHz serial audio frame rate with ``AUD_TO_USB_RATIO`` set to ``3``.
+Choose ``MCLK_441`` and ``MCLK_48`` to suit the resulting serial audio frame rates and bit-clock requirements.
+
+Ports
+-----
 
 The I²S code expects that the ports required for I²S (master clock, LR-clock, bit-clock and data lines) are defined in the application XN file on the relevant ``Tile``.
 For example::
@@ -61,4 +82,3 @@ All of the I²S/TDM related ports must be 1-bit ports.
     I²S format specifies a single bit-clock delay after the LR-clock transition before sample-data is driven/received.
     This also applies to TDM mode. TDM support in ADC/DAC hardware is quite varied, an "offset" value may need to be programmed into
     the external device for compatible operation.
-

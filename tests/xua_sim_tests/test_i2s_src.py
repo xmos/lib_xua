@@ -19,14 +19,8 @@ from Pyxsim import testers
 @pytest.mark.parametrize(
     "config",
     [
-        pytest.param(
-            "i2s_2ch",
-            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #607"),
-        ),
-        pytest.param(
-            "i2s_4ch",
-            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #607"),
-        ),
+        "i2s_2ch",
+        "i2s_4ch",
         pytest.param(
             "i2s_4ch_mono_in",
             marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #608"),
@@ -37,9 +31,7 @@ from Pyxsim import testers
         ),
         pytest.param(
             "tdm_8ch",
-            marks=pytest.mark.xfail(
-                strict=True, raises=AssertionError, reason="Issues #607 and #609"
-            ),
+            marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="Issue #609"),
         ),
     ],
 )

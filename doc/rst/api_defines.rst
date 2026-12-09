@@ -57,6 +57,8 @@ I²S/TDM
 .. doxygendefine:: CODEC_MASTER
 .. doxygendefine:: XUA_I2S_N_BITS
 .. doxygendefine:: XUA_PCM_FORMAT
+.. doxygendefine:: I2S_CHANS_PER_FRAME
+.. doxygendefine:: AUD_TO_USB_RATIO
 
 MIDI
 ^^^^
