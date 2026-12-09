@@ -59,6 +59,7 @@ I²S/TDM
 .. doxygendefine:: XUA_PCM_FORMAT
 .. doxygendefine:: I2S_CHANS_PER_FRAME
 .. doxygendefine:: AUD_TO_USB_RATIO
+.. doxygendefine:: I2S_DOWNSAMPLE_MONO_IN
 
 MIDI
 ^^^^

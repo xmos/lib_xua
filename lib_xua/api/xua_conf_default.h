@@ -319,18 +319,22 @@
 #endif
 
 /**
- * @brief Only downsample one channel per input I2S frame.
+ * @brief With AUD_TO_USB_RATIO set to 3, downsample only the left channel
+ *        on each I2S input data line when set to 1.
  *
- * Default: 0 i.e. mono mode is disabled, all input channels will be downsampled.
+ * The right channel bypasses the down-sampling filter. Mono input
+ * down-sampling is not supported in TDM mode.
+ *
+ * Default: 0 (downsample all input channels when conversion is enabled).
  */
 #ifndef I2S_DOWNSAMPLE_MONO_IN
 #define I2S_DOWNSAMPLE_MONO_IN (0)
 #endif
 
 /**
- * @brief Number of incoming (device to host) I2S channels to downsample.
+ * @brief Derived number of input channels to downsample when conversion is enabled.
  *
- * Default: The number of I2S incoming channels, or half this if mono downsampling is enabled.
+ * Equal to I2S_CHANS_ADC, or half that when I2S_DOWNSAMPLE_MONO_IN is set to 1.
  */
 #if (I2S_DOWNSAMPLE_MONO_IN == 1)
     #define I2S_DOWNSAMPLE_CHANS_IN (I2S_CHANS_ADC / 2)

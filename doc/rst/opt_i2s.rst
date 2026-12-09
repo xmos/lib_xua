@@ -39,6 +39,9 @@ I²S/TDM is typically fundamental to most products and is built into the ``XUA_A
    * - ``AUD_TO_USB_RATIO``
      - Ratio of the I²S/TDM frame rate to the USB Audio sample rate (``1`` or ``3``)
      - ``1``
+   * - ``I2S_DOWNSAMPLE_MONO_IN``
+     - Set to ``1`` to downsample only the left input channel on each I²S data line
+     - ``0`` (downsample all input channels when conversion is enabled)
 
 |endfullwidth|
 
@@ -53,6 +56,14 @@ The default value of ``1`` uses the same rate on both sides and disables convers
 ``MIN_FREQ``, ``MAX_FREQ`` and ``DEFAULT_FREQ`` still specify USB Audio sample rates. For example, a USB
 Audio stream at 16 kHz uses a 48 kHz serial audio frame rate with ``AUD_TO_USB_RATIO`` set to ``3``.
 Choose ``MCLK_441`` and ``MCLK_48`` to suit the resulting serial audio frame rates and bit-clock requirements.
+
+With ``AUD_TO_USB_RATIO`` set to ``3``, setting ``I2S_DOWNSAMPLE_MONO_IN`` to ``1`` applies the down-sampling
+filter only to the left channel on each I²S ADC data line. The right channel still supplies one sample per
+USB Audio sample period, without down-sampling filtering. The configured USB Audio channel count does not
+change. Mono input down-sampling is unavailable with ``XUA_PCM_FORMAT_TDM``.
+
+The library derives ``I2S_DOWNSAMPLE_CHANS_IN`` from ``I2S_CHANS_ADC``: it is half the input channel count
+in mono mode and the full count otherwise.
 
 Ports
 -----
