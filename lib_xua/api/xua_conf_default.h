@@ -262,11 +262,10 @@
 #endif
 
 /**
- * @brief Channels per I2S frame. *
+ * @brief Channels per I2S/TDM frame on each data line.
  *
- * Default: 2 i.e standard stereo I2S (8 if using TDM i.e. XUA_PCM_FORMAT_TDM).
- *
- **/
+ * Default: 2 for stereo I2S, 8 for TDM (XUA_PCM_FORMAT_TDM).
+ */
 #ifndef I2S_CHANS_PER_FRAME
     #if (XUA_PCM_FORMAT == XUA_PCM_FORMAT_TDM)
         #define I2S_CHANS_PER_FRAME 8
@@ -289,10 +288,13 @@
 #endif
 
 /**
- * @brief Ratio of the I2S sample rate to the USB Audio sample rate. Up and
- *        down-sampling will be enabled as necessary when the rates differ.
+ * @brief Ratio of the I2S/TDM frame rate to the USB Audio sample rate.
  *
- * Default: 1 i.e. I2S and USB Audio are running at the same sample rate.
+ * Supported values: 1 (same rate, no conversion) or 3 (upsample playback
+ * to the serial audio rate and downsample capture to the USB Audio rate).
+ * A ratio of 3 requires the application to include lib_src.
+ *
+ * Default: 1.
  */
 #ifndef AUD_TO_USB_RATIO
 #define AUD_TO_USB_RATIO (1)
