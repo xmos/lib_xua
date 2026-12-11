@@ -10,7 +10,7 @@ Defaults for these defines are found in ``xua_conf_default.h``.
 These defines should be overridden in an optional header file  ``xua_conf.h`` file or in the application's ``CMakeLists.txt``
 for the relevant build configuration.
 
-This section fully documents all of the settable defines and their default values (where appropriate).
+This section documents configuration defines and their defaults where applicable.
 
 Code location (tile)
 --------------------
@@ -39,6 +39,9 @@ Frequencies and clocks
 .. doxygendefine:: MCLK_441
 .. doxygendefine:: MCLK_48
 .. doxygendefine:: XUA_USE_SW_PLL
+.. doxygendefine:: XUA_FB_USE_REF_CLOCK
+
+See :ref:`xua_usb_synchronisation` for ``XUA_SYNCMODE`` and its available modes.
 
 Audio Class
 -----------
@@ -46,7 +49,7 @@ Audio Class
 .. doxygendefine:: AUDIO_CLASS
 .. doxygendefine:: XUA_AUDIO_CLASS_HS
 .. doxygendefine:: XUA_AUDIO_CLASS_FS
-
+.. doxygendefine:: XUA_USB_BUS_SPEED
 
 Feature configuration
 ---------------------
@@ -78,7 +81,10 @@ ADAT
 ^^^^
 
 .. doxygendefine:: XUA_ADAT_RX_EN
-.. doxygendefine:: ADAT_RX_INDEX
+.. doxygendefine:: XUA_ADAT_TX_EN
+
+For channel assignments, see :numref:`opt_adat_rx_defines` and
+:numref:`opt_adat_tx_defines`.
 
 PDM microphones
 ^^^^^^^^^^^^^^^
@@ -91,11 +97,17 @@ PDM microphones
 DFU
 ^^^
 
-Please see ``lib_dfu`` documentation for additional configuration options,
-these defines can be overridden in an optional header file ``xua_conf_dfu.h``
-file or in the application's ``CMakeLists.txt`` for the relevant build configuration.
+See the `lib_dfu documentation <https://www.xmos.com/libraries/lib_dfu>`_ for
+additional options. Set options that ``lib_xua`` does not own in an
+optional ``xua_conf_dfu.h`` or in the application's ``CMakeLists.txt``.
+When migrating an explicit flash device specification from the earlier
+``lib_xua`` DFU implementation, rename ``DFU_FLASH_DEVICE`` to
+``DFU_USER_FLASH_DEVICE``.
 
-What was ``DFU_FLASH_DEVICE`` has moved to ``lib_dfu``, now called ``DFU_USER_FLASH_DEVICE``.
+``lib_xua`` sets ``DFU_ENABLE``, ``DFU_USB_EN``, ``DFU_BCD_DEVICE`` and
+``DFU_QUAD_SPI_FLASH`` from ``XUA_DFU_EN``, ``XUA_USB_EN``, ``BCD_DEVICE``
+and ``XUA_QUAD_SPI_FLASH``, respectively. It also sets the DFU clock block
+and whether the DFU server runs as part of Endpoint 0.
 
 .. doxygendefine:: XUA_DFU_EN
 
@@ -112,6 +124,7 @@ USB device configuration
 .. doxygendefine:: PRODUCT_STR
 .. doxygendefine:: PRODUCT_STR_A2
 .. doxygendefine:: PRODUCT_STR_A1
+.. doxygendefine:: SERIAL_STR
 .. doxygendefine:: PID_AUDIO_1
 .. doxygendefine:: PID_AUDIO_2
 .. doxygendefine:: BCD_DEVICE
@@ -185,3 +198,5 @@ Power
 
 .. doxygendefine:: XUA_POWERMODE
 .. doxygendefine:: XUA_CHAN_BUFF_CTRL
+.. doxygendefine:: XUA_BMAX_POWER
+.. doxygendefine:: XUA_LOW_POWER_NON_STREAMING

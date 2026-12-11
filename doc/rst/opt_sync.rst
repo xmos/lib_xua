@@ -1,6 +1,8 @@
 
 |newpage|
 
+.. _xua_usb_synchronisation:
+
 Synchronisation
 ===============
 
@@ -41,7 +43,7 @@ Setting the synchronisation mode of the device is done using the defines in :num
 
 When operating in synchronous mode a local master clock must be generated that is synchronised to the incoming
 SoF rate from USB. Either an external Cirrus Logic CS2100 device is required for this purpose
-or, on `xcore.ai` devices, the on-chip application PLL may be used via `lib_sw_pll <www.xmos.com/file/lib_sw_pll>`_.
+or, on XCORE.AI devices, the on-chip application PLL may be used via `lib_sw_pll <https://www.xmos.com/libraries/lib_sw_pll>`_.
 In the case of using the CS2100, the codebase expects to drive a synchronisation signal to this external device
 as a reference.
 
@@ -61,8 +63,8 @@ The programmer should ensure the defines in  :numref:`opt_sync_ref_defines` are 
      - Tile location of reference to CS2100 device
      - Dervied from PORT_PLL_REF in the application XN file.
    * - ``XUA_USE_SW_PLL``
-     - Whether or not to use sw_pll to recover the clock (`xcore.ai` only)
-     - 1 (enabled) for `xcore.ai` targets.
+     - Whether or not to use sw_pll to recover the clock (XCORE.AI only)
+     - 1 (enabled) for XCORE.AI targets.
 
 
 The codebase expects the CS2100 reference signal port to be defined in the application XN file as

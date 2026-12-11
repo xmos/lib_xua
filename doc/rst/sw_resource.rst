@@ -13,7 +13,7 @@ Note, memory usage is approximate and varies based on device used, compiler sett
  +---------------+---------------+---------------------+-------------------------------------+
  |   Component   |   Cores       |   Memory (KB)       |   Ports                             |
  +===============+===============+=====================+=====================================+
- | XUD library   |  1            | 9 (6 code)          | USB ports                           |
+ | XUD library   |  1            | See lib_xud guide   | USB ports                           |
  |               |               |                     |                                     |
  +---------------+---------------+---------------------+-------------------------------------+
  | Endpoint 0    |  1            | 17.5 (10.5 code)    | none                                |
@@ -40,7 +40,12 @@ design enabled. For fewer channels, the resource usage is likely to decrease.
 
 .. note::
 
-    ``lib_xud`` requires an 85 MIPS core to function correctly (i.e. on a 600MHz part only seven cores can run).
+    ``lib_xud`` requires at least 85 MIPS. At 600 MHz, run at most seven
+    logical cores on the USB tile unless XUD is running on a priority core.
+    With the provided ``main()``, define ``XUD_PRIORITY_HIGH`` to run XUD
+    as a priority core. See the resource usage section of the
+    `lib_xud guide <https://www.xmos.com/libraries/lib_xud>`_ for the thread and
+    memory budgets.
 
 .. note::
 

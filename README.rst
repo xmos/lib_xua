@@ -63,7 +63,6 @@ Known issues
 * Volume control settings currently affect samples in both DSD and PCM modes. This results in invalid DSD output if volume control not set to 0 (#14887)
 * 88.2kHz and 176.4kHz sample frequencies are not exposed in Windows control panels.  These are known OS restrictions.
 * In synchronous mode there is no nice transition of the reference signal when moving between internal and SOF clocks (xmos/lib_xua#275)
-* Input does not come out of underflow at High-speed when sample rate is 16kHz and channel count is 2. This will result in silence being streamed to the host. Use Full-speed for low channel count and sample rates (xmos/lib_xua#434).
 
 ****************
 Development repo

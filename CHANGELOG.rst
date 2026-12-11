@@ -12,6 +12,8 @@ UNRELEASED
     delay line for both channels of an I2S data line, so that the two channels
     were mixed and incorrectly filtered
   * CHANGED:   Improve documentation for audio clock and port configuration
+  * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
+    examples, and clarified DFU configuration when using lib_dfu.
   * CHANGED:   Mixer configuration defines renamed for consistency with the
     other lib_xua options: ``MIXER`` -> ``XUA_MIXER_EN``, ``MAX_MIX_COUNT`` ->
     ``XUA_MAX_MIX_COUNT``, ``MIX_INPUTS`` -> ``XUA_MIX_INPUTS``,

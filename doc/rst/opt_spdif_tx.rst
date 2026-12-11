@@ -38,7 +38,7 @@ In addition, the developer may choose which tile the S/PDIF transmitter runs on,
      - Default
    * - ``XUA_SPDIF_TX_TILE_NUM``
      - Tile that S/PDIF tx is connected to
-     - Derived from PORT_SPDIF_OUT define in the application XN file
+     - ``PORT_SPDIF_TX_TILE`` if defined, otherwise ``XUA_AUDIO_IO_TILE_NUM``
 
 The codebase expects the S/PDIF transmit port to be defined in the application XN file as ``PORT_SPDIF_OUT``.
 This must be a 1-bit port, for example::

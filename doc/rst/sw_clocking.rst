@@ -15,7 +15,7 @@ the `xcore`.
 
 Using the internal secondary PLL on an external PLL/Clock Multiplier allows an Asynchronous mode
 design to lock to an external clock source from a digital stream (e.g. S/PDIF or ADAT input).
-``lib_xua`` supports the Cirrus Logic CS2100 device or use of `lib_sw_pll <https://www.xmos.com/file/lib_sw_pll>`__
+``lib_xua`` supports the Cirrus Logic CS2100 device or use of `lib_sw_pll <https://www.xmos.com/libraries/lib_sw_pll>`__
 (`xcore.ai` only) for this purpose. Other devices may be supported via code modification.
 
 The Clock Recovery thread (Clock Gen) is responsible for either generating the reference frequency
@@ -26,7 +26,7 @@ receiving threads and the Audio Hub thread.
 
 When using ``lib_sw_pll`` (`xcore.ai` only) a further thread is instantiated which performs the
 sigma-delta modulation of the `xcore` PLL to ensure the lowest jitter over the audio band.
-See `lib_sw_pll <www.xmos.com/xmos/lib_sw_pll>`_ documentation for further details.
+See the `lib_sw_pll documentation <https://www.xmos.com/libraries/lib_sw_pll>`_ for further details.
 
 When running in *Internal Clock* mode this thread simply generates this clock using a local
 timer, based on the `xcore`'s internal 100 MHz reference clock.

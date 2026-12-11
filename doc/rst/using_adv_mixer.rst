@@ -20,7 +20,7 @@ An example of how the mixer task might be called is shown below (some parameter 
     {
         XUA_Buffer(..., c_aud_0, ...);
 
-        mixer(c_aud0, c_aud_1, c_mix_ctl);
+        mixer(c_aud_0, c_aud_1, c_mix_ctl);
 
         XUA_AudioHub(c_aud_1, ...);
 

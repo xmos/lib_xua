@@ -7,20 +7,28 @@ The following functions can be called from the top level main of an
 application and implement the various components described in
 :ref:`usb_audio_sec_architecture`.
 
-When using the USB audio framework the ``c_ep_in`` array is always
-composed in the following order:
+The enabled IN endpoints appear in ``c_ep_in`` in this order:
 
 * Endpoint 0 (in)
-* Audio Feedback endpoint (if output enabled)
 * Audio IN endpoint (if input enabled)
+* Audio Feedback endpoint (if output is enabled and either input is disabled
+  or explicit feedback is forced)
+* Audio interrupt/status endpoint (if S/PDIF or ADAT receive is enabled)
 * MIDI IN endpoint (if MIDI enabled)
-* Clock Interrupt endpoint
+* HID IN endpoint (if HID enabled)
+* Application-defined IN endpoints
 
-The array ``c_ep_out`` is always composed in the following order:
+The enabled OUT endpoints appear in ``c_ep_out`` in this order:
 
 * Endpoint 0 (out)
 * Audio OUT endpoint (if output enabled)
 * MIDI OUT endpoint (if MIDI enabled)
+* HID OUT endpoint (if HID is enabled and requires a separate OUT endpoint)
+* Application-defined OUT endpoints
+
+Use the ``ENDPOINT_NUMBER_IN_*`` and ``ENDPOINT_NUMBER_OUT_*`` constants
+from ``xua_conf_default.h`` to index the arrays. Numeric indices depend
+on which features are enabled.
 
 .. doxygenfunction:: XUA_Endpoint0
 

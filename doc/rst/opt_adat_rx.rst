@@ -33,7 +33,9 @@ Basic configuration of ADAT receive functionality is achieved with the defines i
 
 |endfullwidth|
 
-The codebase expects the ADAT receive port to be defined in the application XN file as ``PORT_ADAT_IN``.
+With the provided ``main()``, ADAT receive runs on the USB tile
+(``XUA_XUD_TILE_NUM``). Define ``PORT_ADAT_IN`` on that tile in the
+application's XN file.
 This must be a 1-bit port, for example::
 
     <Port Location="XS1_PORT_1O"  Name="PORT_ADAT_IN"/>

@@ -460,12 +460,15 @@
 #define XUA_AUDIO_CLASS_FS       AUDIO_CLASS
 #endif
 
-/* @brief Desired USB Bus Speed to run the device at.
+/** @brief Desired USB bus speed.
  *
- * Default: High-speed for UAC2.0, Full-speed for UAC1.0
+ * Set to 1 for full speed or 2 for high speed. Use full speed with
+ * USB Audio Class 1.0.
  *
- * Note: this is a desired speed - the host may not support high-speed (HS) and the device will
- * then run in full-speed (FS) mode.
+ * Default: 1 for USB Audio Class 1.0, 2 for USB Audio Class 2.0.
+ *
+ * A device requesting high speed runs at full speed if the host does not
+ * support high speed.
  */
 #ifndef XUA_USB_BUS_SPEED
   #if AUDIO_CLASS == 1

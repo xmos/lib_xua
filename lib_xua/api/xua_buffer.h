@@ -13,7 +13,7 @@
  *
  *  This function buffers USB audio data between the XUD and the audio subsystem.
  *  Most of the chanend parameters to the function should be connected to
- *  XUD_Manager().  The uses two cores.
+ *  XUD_Main(). This function uses two cores.
  *
  *  \param c_aud_out            Audio OUT endpoint channel connected to the XUD
  *  \param c_aud_in             Audio IN endpoint channel connected to the XUD

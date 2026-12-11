@@ -26,7 +26,8 @@ Basic configuration of S/PDIF receive functionality is achieved with the defines
 
 .. note::
 
-   S/PDIF receive always runs on the tile defined by ``XUA_AUDIO_IO_TILE_NUM``
+   With the provided ``main()``, S/PDIF receive and its input port are on
+   the USB tile, defined by ``XUA_XUD_TILE_NUM``.
 
 The codebase expects the S/PDIF receive port to be defined in the application XN file as ``PORT_SPDIF_IN``.
 This must be a 1-bit port, for example::

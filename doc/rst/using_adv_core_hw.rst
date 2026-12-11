@@ -17,7 +17,7 @@ Example declaration of these resources might look as follows::
 
     in port p_mclk_in        = PORT_MCLK_IN;
     in port p_for_mclk_count = PORT_MCLK_COUNT;   /* Extra port for counting master clock ticks */
-    clock clk_audio_mclk     = on tile[0]: XS1_CLKBLK_5;   /* Master clock */
+    on tile[XUA_AUDIO_IO_TILE_NUM]: clock clk_audio_mclk = XS1_CLKBLK_2;
 
 .. note::
 
@@ -28,7 +28,7 @@ audio I/O such as S/PDIF transmit and I²S [#]_ .
 Less obvious is the reasoning for the ``XUA_Buffer()`` task having the same requirement when running in
 asynchronous mode - it is used for the USB feedback system and packet sizing.
 
-Due to the above, if the ``XUD_AudioHub()`` and ``XUA_Buffer()`` cores must reside on separate
+Due to the above, if the ``XUA_AudioHub()`` and ``XUA_Buffer()`` cores must reside on separate
 tiles a separate master clock input port must be provided to each, for example::
 
     /* Master clock for the audio IO tile */

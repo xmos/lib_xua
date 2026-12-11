@@ -1,7 +1,7 @@
 S/PDIF receive
 ==============
 
-`xcore` devices can support S/PDIF receive up to 192 kHz - see `lib_spdif <https://www.xmos.com/file/lib_spdif>`__
+`xcore` devices can support S/PDIF receive up to 192 kHz - see `lib_spdif <https://www.xmos.com/libraries/lib_spdif>`__
 for full specifications.
 
 The S/PDIF receiver module uses a clock-block and a buffered one-bit port.
@@ -64,45 +64,14 @@ The S/PDIF receive function communicates with the Clock Gen thread, which in tur
 Audio Hub thread. The Clock Gen thread also handles locking to the S/PDIF clock source. Again, see
 :ref:`usb_audio_sec_clock_recovery`.
 
-The parity of each word/sample received is checked.  This is done using the ``spdif_rx_check_parity()``
-function provided by ``lib_spdif``:
+The Clock Gen thread discards words with bad parity. It saves the left
+sample on a frame X or Z tag and queues the stereo pair on a frame Y tag
+when the stream is valid and the FIFO is not in overflow. The Audio Hub
+thread reads samples from this FIFO.
 
 .. literalinclude:: ../../lib_xua/src/core/clocking/clockgen.xc
-  :start-at: /* Check parity and ignore if bad */
-  :end-at: continue
-
-If bad parity is detected the word/sample is ignored, otherwise the tag is inspected for channel
-(i.e. left or right) and the sample stored.
-
-The following code snippet illustrates how the output of the S/PDIF receive component is
-fundamentally used.
-Note the use of helper defines/macros for frame identification and sample data extraction, provided
-by ``lib_spdif``::
-
-  while(1)
-  {
-     c_spdif_rx :> data;
-
-     if(spdif_check_parity(data)
-       continue;
-
-     tag = data & SPDIF_RX_PREAMBLE_MASK;
-
-     /* Extract 24bit audio sample */
-     sample = SPDIF_RX_EXTRACT_SAMPLE(data);
-
-     switch(tag)
-     {
-       case SPDIF_FRAME_X:
-       case SPDIF_FRAME_X:
-         // Store left sample
-         break;
-
-       case SPDIF)FRAME_Z:
-         // Store right sample
-         break;
-     }
-  }
-
-The Clock Gen thread stores samples in a small FIFO before they are communicated to the Audio Hub thread.
+   :start-at: /* Check parity and ignore if bad */
+   :end-before: spdifCounters.samples += 1;
+   :dedent: 16
+   :language: c
 

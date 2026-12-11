@@ -14,8 +14,8 @@ direction)::
 
 Ports for the sample and bit clocks are also required::
 
-    buffered out port:32 p_lrclk        = PORT_I2S_LRCLK; /* I2S Bit-clock */
-    buffered out port:32 p_bclk         = PORT_I2S_BCLK;  /* I2S L/R-clock */
+    buffered out port:32 p_lrclk        = PORT_I2S_LRCLK; /* I2S L/R-clock */
+    buffered out port:32 p_bclk         = PORT_I2S_BCLK;  /* I2S bit-clock */
 
 .. note::
 
@@ -27,14 +27,14 @@ These ports must then be passed to the ``XUA_AudioHub()`` task appropriately.
 I²S/TDM functionality also requires two clock-blocks, one for bit-clock and another for the master clock e.g.::
 
     /* Clock-block declarations */
-    clock clk_audio_bclk = on tile[0]: XS1_CLKBLK_4; /* Bit clock */
-    clock clk_audio_mclk = on tile[0]: XS1_CLKBLK_5; /* Master clock */
+    on tile[XUA_AUDIO_IO_TILE_NUM]: clock clk_audio_bclk = XS1_CLKBLK_3; /* Bit clock */
+    on tile[XUA_AUDIO_IO_TILE_NUM]: clock clk_audio_mclk = XS1_CLKBLK_2; /* Master clock */
 
 These hardware resources must be passed into the call to ``XUA_AudioHub()``::
 
     /* AudioHub/IO thread does most of the audio IO i.e. I2S (also serves
      * as a hub for all audio) */
 
-    on tile[0]: XUA_AudioHub(c_aud, clk_audio_mclk, clk_audio_bclk, p_mclk_in,
+    on tile[XUA_AUDIO_IO_TILE_NUM]: XUA_AudioHub(c_aud, clk_audio_mclk, clk_audio_bclk, p_mclk_in,
         p_lrclk, p_bclk, p_i2s_dac, p_i2s_adc);
 
