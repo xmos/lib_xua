@@ -35,6 +35,18 @@ The following function can be used to signal that the device is connected to a v
 
 .. doxygenfunction:: UserHostActive
 
+Audio sample processing
+-----------------------
+
+.. doxygenfunction:: UserBufferManagementInit
+.. doxygenfunction:: UserBufferManagement
+
+USB suspend and resume
+----------------------
+
+.. doxygenfunction:: XUA_UserSuspendPowerDown
+.. doxygenfunction:: XUA_UserSuspendPowerUp
+
 HID controls
 ------------
 

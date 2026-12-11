@@ -18,7 +18,8 @@ This details the format of the HID reports returned from the device to the host.
 the report to a function such as play/pause.
 
 The USB Audio Framework implements a report descriptor that should fit most basic audio device controls.
-If further controls are necessary the HID Report Descriptor in `hid_report_descriptor.h` should be modified.
+To define a custom report, supply ``hid_report_descriptor.h`` in the
+application.
 The default report size is 1 byte with the format as follows:
 
 .. table:: Default HID Report Format

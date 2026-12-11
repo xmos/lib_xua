@@ -3,7 +3,7 @@ S/PDIF receive
 ==============
 
 ``lib_xua`` supports the development of devices with S/PDIF receive functionality through the use of
-`lib_spdif <https://www.xmos.com/file/lib_spdif>`__.
+`lib_spdif <https://www.xmos.com/libraries/lib_spdif>`__.
 The `XMOS` S/PDIF receiver runs on a single thread and supports rates up to 192 kHz.
 
 The S/PDIF receiver inputs data via a port and outputs samples via a channel. It requires a 1-bit
@@ -34,7 +34,7 @@ Additionally, the host can be notified regarding changes in the validity of this
 frequency etc.
 
 To synchronise to external streams the codebase assumes the use of an external Cirrus Logic CS2100
-device or `lib_sw_pll <www.xmos.com/file/lib_sw_pll>`_ on `xcore.ai` designs.
+device or `lib_sw_pll <https://www.xmos.com/libraries/lib_sw_pll>`_ on XCORE.AI designs.
 
 The ``ClockGen()`` task from ``lib_xua`` provides the reference signal to the CS2100 device or timing information
 to lib_sw_pll and also handles recording of clock validity etc.
@@ -49,7 +49,7 @@ As such it is required to be inserted in the communication path between the S/PD
 
     par
     {
-        SpdifReceive(..., c_spdif_rx, ...);
+        spdif_rx(c_spdif_rx, p_spdif_rx, clk_spd_rx, 192000);
 
         clockGen(c_spdif_rx, ..., c_dig_rx, ...);
 

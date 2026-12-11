@@ -66,11 +66,11 @@ with BCLK then being used to clock data in (SDIN) and data out (SDOUT) of the ex
     - Divide
   * - 44.1
     - 11.2896
-    - 2.819
+    - 2.8224
     - 4
   * - 88.2
     - 11.2896
-    - 5.638
+    - 5.6448
     - 2
   * - 176.4
     - 11.2896

@@ -13,8 +13,12 @@ most important of these are ``XUA_AUDIO_IO_TILE_NUM`` and ``XUA_XUD_TILE_NUM``.
 
 .. note::
 
-    If not explicitly defined by user, tile numbers will be derived from the application XN file
-    ``PORT`` defines. In general this is the recommended approach.
+    The tools generate a tile number define for each named port in the
+    application's XN file. For a port named ``PORT_I2S_DAC0``, they generate
+    ``PORT_I2S_DAC0_TILE_NUM``. The library uses these port defines to infer
+    tile settings where supported. Prefer placing ports in the XN file
+    and using the inferred settings where possible; check the defaults below
+    when moving an interface to another tile.
 
 .. tabularcolumns:: lp{5cm}l
 .. _opt_location_defines:
@@ -26,23 +30,23 @@ most important of these are ``XUA_AUDIO_IO_TILE_NUM`` and ``XUA_XUD_TILE_NUM``.
      - Description
      - Default
    * - ``XUA_AUDIO_IO_TILE_NUM``
-     - Tile on which I2S/TDM, ADAT Rx, S/PDIF Rx & mixer resides
-     - Derived from related port defines in the application XN file
+     - Tile for I²S/TDM, ADAT transmit and the mixer
+     - Tile of ``PORT_I2S_DAC0``, ``PORT_I2S_ADC0`` or ``PORT_I2S_BCLK``, in that order; otherwise ``0``
    * - ``XUA_XUD_TILE_NUM``
-     - Tile on which USB resides, including buffering for all USB interfaces/endppoints
+     - Tile for USB and its endpoint buffers, S/PDIF receive and ADAT receive
      - ``0``
    * - ``XUA_MIDI_TILE_NUM``
      - Tile on which MIDI resides
-     - Derived from MIDI related port defines in the application XN file
+     - ``PORT_MIDI_IN_TILE`` or ``PORT_MIDI_OUT_TILE`` if defined, otherwise ``XUA_AUDIO_IO_TILE_NUM``
    * - ``XUA_SPDIF_TX_TILE_NUM``
      - Tile on which S/PDIF Tx resides
-     - Derived from PORT_SPDIF_OUT port define in the application XN file
+     - ``PORT_SPDIF_TX_TILE`` if defined, otherwise ``XUA_AUDIO_IO_TILE_NUM``
    * - ``XUA_MIC_PDM_TILE_NUM``
      - Tile on which PDM microphones resides
-     - Derived from Mic related port defines in the application XN file
+     - Tile of ``PORT_PDM_CLK`` if defined, otherwise ``XUA_AUDIO_IO_TILE_NUM``
    * - ``XUA_PLL_REF_TILE_NUM``
      - Tile on which reference signal to CS2100 resides
-     - Derived from PORT_PLL_REF port define in the application XN file
+     - Tile of ``PORT_PLL_REF`` if defined, otherwise ``XUA_AUDIO_IO_TILE_NUM``
 
 .. note::
 

@@ -47,13 +47,10 @@ At 176.4/192 kHz (SMUX IV), the audio sample block consists of four samples per 
 * Channel 1 sample 2
 * Channel 1 sample 3
 
-The configuration option ``ADAT_TX_USE_SHARED_BUFF`` determines whether the audio samples block is transmitted using only a channel
-(``ADAT_TX_USE_SHARED_BUFF`` is not defined) or a channel + shared memory (``ADAT_TX_USE_SHARED_BUFF`` is defined).
-When using a channel + shared memory for samples transfer, it is required that the
-ADAT transmitter and the ``XUA_AudioHub()`` tasks run on the same tile.
-
-The USB Audio reference applications with ADAT interface enabled in ``sw_usb_audio`` are only tested with ``ADAT_TX_USE_SHARED_BUFF`` defined.
-The sample transfer sequence described in :ref:`xua_adat_tx` assumes that ``ADAT_TX_USE_SHARED_BUFF`` is defined.
+When ADAT transmit is enabled, define ``ADAT_TX_USE_SHARED_BUFF``. The
+sample transfer uses a channel and shared memory, so the ADAT transmitter
+and ``XUA_AudioHub()`` must run on the same tile. See :ref:`xua_adat_tx`
+for the sample transfer sequence.
 
 Declarations
 ------------

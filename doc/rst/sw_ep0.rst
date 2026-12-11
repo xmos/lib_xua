@@ -35,19 +35,21 @@ This includes the following items:
 - USB SET_ADDRESS requests
 
 For more information and full documentation, including full worked examples of simple devices,
-refer to `lib_xud <www.xmos.com/file/lib_xud>`_.
+refer to `lib_xud <https://www.xmos.com/libraries/lib_xud>`__.
 
 The ``USB_StandardRequests()`` function takes the device's various descriptors as parameters.
-These are passed from data structures found in the ``xud_ep0_descriptors.h`` file.
+These are passed from data structures found in the ``xua_ep0_descriptors.h`` file.
 These data structures are fully customised based on how the design is configured using various defines.
 
-The ``USB_StandardRequests()`` functions returns a ``XUD_Result_t``. ``XUD_RESULT_OKAY`` to indicate that the request was fully handled without error and no further action is required
-- The device should move to receiving the next request from the host (via ``USB_GetSetupPacket()``).
+``USB_StandardRequests()`` returns ``XUD_RES_OKAY`` if the request was
+handled. The device can then receive the next request using
+``USB_GetSetupPacket()``.
 
 The function returns ``XUD_RES_ERR`` if the request was not recognised by the
 ``USB_StandardRequests()`` function and a ``STALL`` has been issued.
 
-The function may also return ``XUD_RES_RST`` if a bus-reset has been issued onto the bus by the host and communicated from XUD to Endpoint 0.
+If it returns ``XUD_RES_UPDATE``, use ``XUD_GetBusState()`` to distinguish
+a reset, suspend or resume event.
 
 Since the ``USB_StandardRequests()`` function STALLs an unknown request, the endpoint 0 code must first parse the ``USB_SetupPacket_t`` structure to handle device specific requests and then call ``USB_StandardRequests()`` as required.
 
@@ -230,21 +232,17 @@ frequency change case).
  +-----------------+-----------------+-----------------------------------------+
  |                 | inuint()        | Word indication ACK input (No SF change)|
  +-----------------+-----------------+-----------------------------------------+
- | inuint()        | outuint()       | Sample transfer (Device to Host)        |
- +-----------------+-----------------+-----------------------------------------+
- | inuint()        | outuint()       |                                         |
- +-----------------+-----------------+-----------------------------------------+
- | inuint()        | outuint()       |                                         |
- +-----------------+-----------------+-----------------------------------------+
- | ...             |                 |                                         |
- +-----------------+-----------------+-----------------------------------------+
  | outuint()       | inuint()        | Sample transfer (Host to Device)        |
  +-----------------+-----------------+-----------------------------------------+
  | outuint()       | inuint()        |                                         |
  +-----------------+-----------------+-----------------------------------------+
  | outuint()       | inuint()        |                                         |
  +-----------------+-----------------+-----------------------------------------+
- | outuint()       | inuint()        |                                         |
+ | ...             |                 |                                         |
+ +-----------------+-----------------+-----------------------------------------+
+ | inuint()        | outuint()       | Sample transfer (Device to Host)        |
+ +-----------------+-----------------+-----------------------------------------+
+ | inuint()        | outuint()       |                                         |
  +-----------------+-----------------+-----------------------------------------+
  | ...             |                 |                                         |
  +-----------------+-----------------+-----------------------------------------+
@@ -305,7 +303,7 @@ See `USB Device Class Definition for Audio Data Formats v2.0 <https://www.usb.or
 
 .. _usb_audio_samples_per_packet:
 
-.. table::  Allowed samples per packet in Async mode
+.. table:: Samples per channel per high-speed packet in asynchronous mode
 
  +-----------------+-------------+-------------+
  | Frequency (kHz) | Min Packet  | Max Packet  |
@@ -314,11 +312,11 @@ See `USB Device Class Definition for Audio Data Formats v2.0 <https://www.usb.or
  +-----------------+-------------+-------------+
  | 48              | 5           | 7           |
  +-----------------+-------------+-------------+
- | 88.2            | 10          | 11          |
+ | 88.2            | 11          | 12          |
  +-----------------+-------------+-------------+
  | 96              | 11          | 13          |
  +-----------------+-------------+-------------+
- | 176.4           | 20          | 21          |
+ | 176.4           | 22          | 23          |
  +-----------------+-------------+-------------+
  | 192             | 23          | 25          |
  +-----------------+-------------+-------------+

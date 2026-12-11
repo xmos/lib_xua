@@ -13,7 +13,9 @@ scratch using the building blocks provided by ``lib_xua``.
 This could be for a number of reasons, adding complex DSP, merging with some other functionality
 etc. This section describes these building blocks and their use.
 
-Reviewing application note AN00246 is highly recommended at this point.
+The bundled ``examples/app_xua`` application defines
+``EXCLUDE_USB_AUDIO_MAIN`` and supplies its own ``main()`` to connect the
+library components.
 
 .. toctree::
 

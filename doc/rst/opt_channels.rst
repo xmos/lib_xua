@@ -65,7 +65,7 @@ using defines in :numref:`opt_channel_mc_defines`. All values are in Hz.
      - Default
    * - ``MCLK_441``
      - Master clock defines for 44100 rates (Hz)
-     - ``(256 * 44100)``
+     - N/A (must be defined by the application)
    * - ``MCLK_48``
      - Master clock defines for 48000 rates (Hz)
-     - ``(256 * 48000)``
+     - N/A (must be defined by the application)

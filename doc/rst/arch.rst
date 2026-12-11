@@ -30,7 +30,7 @@ This section describes the required software architecture of a USB Audio device 
      to/from other digital audio I/O components.
 
 
-In addition low-level USB I/0 is required and is provided by the external dependency `lib_xud <www.xmos.com/file/lib_xud>`_.
+In addition low-level USB I/O is required and is provided by the external dependency `lib_xud <https://www.xmos.com/libraries/lib_xud>`_.
 
 .. list-table:: Required external components
  :header-rows: 1
@@ -71,17 +71,17 @@ In addition :numref:`usb_audio_optional_components` shows optional components th
 
  * - Component
    - Description
- * - S/PDIF Transmitter (`lib_spdif <www.xmos.com/file/lib_spdif>`_)
+ * - S/PDIF Transmitter (`lib_spdif <https://www.xmos.com/libraries/lib_spdif>`_)
    - Outputs samples on an S/PDIF digital audio interface.
- * - S/PDIF Receiver (`lib_spdif <www.xmos.com/file/lib_spdif>`)
+ * - S/PDIF Receiver (`lib_spdif <https://www.xmos.com/libraries/lib_spdif>`_)
    - Inputs samples off an S/PDIF digital audio interface (requires the
      clockgen component).
- * - ADAT Transmitter (`lib_adat <www.xmos.com/file/lib_adat>`_)
+ * - ADAT Transmitter (`lib_adat <https://www.xmos.com/libraries/lib_adat>`_)
    - Outputs samples on an ADAT digital audio interface.
- * - ADAT Receiver (`lib_adat <www.xmos.com/file/lib_adat>`_)
+ * - ADAT Receiver (`lib_adat <https://www.xmos.com/libraries/lib_adat>`_)
    - Inputs samples off an ADAT digital audio interface (requires the
      clockgen component).
- * - PDM Microphones (`lib_mic_array <www.xmos.com/file/lib_mic_array>`_)
+ * - PDM Microphones (`lib_mic_array <https://www.xmos.com/libraries/lib_mic_array>`_)
    - Receives PDM data from microphones and performs PDM to PCM conversion
 
 .. _usb_audio_threads:

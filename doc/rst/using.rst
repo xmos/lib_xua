@@ -19,12 +19,12 @@ The code is split into several directories.
  * - midi
    - MIDI I/O code
  * - dfu
-   - Device Firmware Upgrade code
+   - USB Audio reboot hooks for Device Firmware Upgrade
  * - hid
    - Human Interface Device code
 
-Note, the ``midi`` and ``dfu`` directories are potential candidates for separate libs in their own
-right.
+The DFU transport and flash implementation is provided by
+`lib_dfu <https://www.xmos.com/libraries/lib_dfu>`_.
 
 Using in an application
 =======================
@@ -92,8 +92,15 @@ shown below::
     #ifndef _XUA_CONF_H_
     #define _XUA_CONF_H_
 
-    /* Output channel count */
-    #define NUM_USB_CHAN_OUT (2)
+    /* USB and I²S channel counts for a stereo device */
+    #define NUM_USB_CHAN_OUT 2
+    #define NUM_USB_CHAN_IN  2
+    #define I2S_CHANS_DAC    2
+    #define I2S_CHANS_ADC    2
+
+    /* Example master clock frequencies in Hz; match these to the hardware. */
+    #define MCLK_441 (256 * 44100)
+    #define MCLK_48  (256 * 48000)
 
     /* Product string */
     #define PRODUCT_STR_A2 "My Product"

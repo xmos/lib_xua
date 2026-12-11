@@ -75,7 +75,7 @@ resource IDs required for PDM capture:
             pdmClk,
             XS1_CLKBLK_1);
     #endif
-        mic_array_init(&pdm_res, NULL, mic_samp_rate);
+        mic_array_init(&pdm_res, channel_map, mic_samp_rate);
 
 For full details of the ``pdm_rx_resources_t`` structure and mic array initialisation,
 please refer to the `lib_mic_array documentation <https://www.xmos.com/file/lib_mic_array>`_.
@@ -152,6 +152,6 @@ Weak callback APIs
 ^^^^^^^^^^^^^^^^^^
 
 Two weak callback APIs - :c:func:`xua_user_pdm_init()` and :c:func:`xua_user_pdm_process()`,
-are provided, which optionally allow user code to be executed at startup (post PDM microphone initialisation)
+are provided, which optionally allow user code to be executed at startup (before PDM microphone initialisation)
 and after each sample frame is formed.
 

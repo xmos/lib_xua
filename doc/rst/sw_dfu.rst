@@ -10,7 +10,7 @@ This section describes the DFU implementation in ``lib_xua``, which is supported
 For details of the DFU API and the implementation, please see the `lib_dfu documentation <https://www.xmos.com/documentation/XM-015482-UG/html>`_.
 
 For information about using a DFU loader to send DFU commands to the USB Audio device, refer to appnote
-`AN02019: Using Device Firmware Upgrade (DFU) in USB Audio <www.xmos.com/file/an02019>`_.
+`AN02019: Using Device Firmware Upgrade (DFU) in USB Audio <https://www.xmos.com/file/an02019>`_.
 
 The USB device descriptors expose a DFU interface that handles updates to the boot image of the device over USB.
 
@@ -110,12 +110,19 @@ The host then makes a vendor request with the ``bRequest`` and ``wLength`` as sp
       #define XUA_REQUEST_GET_MSOS_DESCRIPTOR  0x20
 
 The MSOS descriptor reports the compatible ID as *WINUSB* for the DFU interface. It also specifies the device interface GUID in its registry property.
-The GUID is required to access the DFU interface from a user application running on the host (for example the Thesycon DFU driver or the dfu-util DFU application)
+Windows uses the compatible ID for driver binding. Host applications that
+discover the DFU device by its interface GUID must use the value advertised
+by the device.
 
 .. note::
 
-   The default device interface GUID for the DFU interfaces is specified in the ``XUA_WINUSB_DEVICE_INTERFACE_GUID_DFU`` define in ``xua_conf_default.h``.
-   Users can override this by redefining ``XUA_WINUSB_DEVICE_INTERFACE_GUID_DFU`` in the application. A utility such as `guidgenerator <https://guidgenerator.com/>`_ can be used for generating a GUID.
+   Keep the default ``XUA_WINUSB_DEVICE_INTERFACE_GUID_DFU`` from
+   ``xua_conf_default.h`` when using the XMOS-supplied DFU driver. For
+   custom host software, generate a new GUID with a utility such as
+   ``uuidgen`` and define
+   ``XUA_WINUSB_DEVICE_INTERFACE_GUID_DFU`` in the application's
+   ``xua_conf.h`` as a quoted string with braces around the GUID. Configure
+   the host software to use the same GUID for discovery.
 
 .. tip::
 
