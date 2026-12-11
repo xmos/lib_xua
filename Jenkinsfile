@@ -58,7 +58,7 @@ pipeline {
         stage('Examples build') {
           steps {
             dir("${REPO_NAME}/examples") {
-              xcoreBuild()
+              xcoreBuild(toolsVersion: params.TOOLS_VERSION)
             }
           }
         }
@@ -86,7 +86,7 @@ pipeline {
         stage('Build HW tests') {
           steps {
             dir("${REPO_NAME}/tests/xua_hw_tests") {
-              xcoreBuild()
+              xcoreBuild(toolsVersion: params.TOOLS_VERSION)
               stash includes: '**/*.xe', name: 'hw_test_bin', useDefaultExcludes: false
             } // dir(REPO_NAME)
           } // steps
@@ -151,7 +151,7 @@ pipeline {
               // Build examples to pull required dependencies into the sandbox for the host app build.
               // This is required to build the xmosdfu dependency which is used in the Mac HW tests.
               dir("examples") {
-                xcoreBuild(archiveBins: false)
+                xcoreBuild(toolsVersion: params.TOOLS_VERSION, archiveBins: false)
               }
               dir("tests/xua_hw_tests/test_control/host")
               {
@@ -228,7 +228,7 @@ pipeline {
                   withVenv {
                     dir("xua_sim_tests") {
                       dir("test_i2s_src") {
-                        xcoreBuild(archiveBins: false)
+                        xcoreBuild(toolsVersion: params.TOOLS_VERSION, archiveBins: false)
                       }
 
                       sh 'cmake -G "Unix Makefiles" -B build'
@@ -240,7 +240,7 @@ pipeline {
                     }
 
                     dir("xua_unit_tests") {
-                      xcoreBuild()
+                      xcoreBuild(toolsVersion: params.TOOLS_VERSION)
                       runPytest()
                     }
                   }
