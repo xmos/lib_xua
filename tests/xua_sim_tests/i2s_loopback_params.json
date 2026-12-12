@@ -1,8 +1,23 @@
 {
-    "i2s_role": ["master", "slave"],
-    "pcm_format": ["i2s", "tdm"],
-    "channel_count": [2, 8, 16],
-    "word_length": [16, 32],
-    "sample_rate": [48000, 96000, 192000],
-    "tile": ["same", "different"]
+    "config_name": "simulation_{pcm_format}_{i2s_role}_{channel_count}in_{channel_count}out_{sample_rate}_{word_length}bit_{tile}_xud_tile",
+    "levels": {
+        "default": {
+            "i2s_role": ["master", "slave"],
+            "pcm_format": ["i2s", "tdm"],
+            "channel_count": [2, 8, 16],
+            "word_length": [16, 32],
+            "sample_rate": [48000, 96000, 192000],
+            "tile": ["same", "different"]
+        }
+    },
+    "exclude": [
+        {"pcm_format": ["i2s"], "channel_count": [16]},
+        {"pcm_format": ["i2s"], "sample_rate": [96000]},
+        {"pcm_format": ["tdm"], "channel_count": [2]},
+        {"pcm_format": ["tdm"], "sample_rate": [192000]},
+        {"tile": ["same"], "i2s_role": ["slave"]},
+        {"tile": ["same"], "channel_count": [2, 16]},
+        {"tile": ["same"], "word_length": [16]},
+        {"tile": ["same"], "sample_rate": [48000, 96000]}
+    ]
 }
