@@ -4,6 +4,8 @@ lib_xua change log
 UNRELEASED
 ---------
 
+  * FIXED:     Asynchronous feedback counting 129 SOFs instead of 128 on the
+    first window after startup or sample-rate change (#616).
   * CHANGED:   Improve documentation for audio clock and port configuration
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.

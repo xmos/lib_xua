@@ -623,6 +623,7 @@ void XUA_Buffer_Ep(
                 {
                     unsigned usb_speed;
                     GET_SHARED_GLOBAL(usb_speed, g_curUsbSpeed);
+                    sofCount++;
 
 #if XUA_FB_USE_REF_CLOCK
                     unsigned long long feedbackMul = 64ULL;
@@ -764,7 +765,6 @@ void XUA_Buffer_Ep(
                         clockcounter = 0;
                     }
 #endif
-                    sofCount++;
                 }
 #endif
             break;
