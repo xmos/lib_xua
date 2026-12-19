@@ -349,6 +349,7 @@ __builtin_unreachable();
 
 #endif
 
+#if (NUM_USB_CHAN_IN > 0)
     // IN
     {
         int dPtr;
@@ -594,6 +595,7 @@ __builtin_unreachable();
             sampsToWrite = totalSampsToWrite;
         }
     }
+#endif /* NUM_USB_CHAN_IN > 0 */
 
     if (!outUnderflow && (aud_data_remaining_to_device<(g_curSubSlot_Out * g_numUsbChan_Out)))
     {
