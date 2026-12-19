@@ -687,6 +687,18 @@ static void check_and_signal_stream_event_to_audio(chanend c_mix_out, unsigned d
     g_any_stream_active_old = g_any_stream_active_current;
 }
 
+#ifdef NATIVE_DSD
+/* Restart the audio loop in a new DSD mode while streams stay active */
+static void signal_dsd_mode_to_audio(chanend c_mix_out, unsigned dsdMode, unsigned sampResOut)
+{
+    inuint(c_mix_out);
+    outct(c_mix_out, XUA_AUD_SET_AUDIO_START);
+    outuint(c_mix_out, dsdMode);
+    outuint(c_mix_out, sampResOut);
+    chkct(c_mix_out, XS1_CT_END);
+}
+#endif
+
 #pragma unsafe arrays
 void XUA_Buffer_Decouple(chanend c_mix_out
 #ifdef XUA_CHAN_BUFF_CTRL
@@ -932,6 +944,7 @@ void XUA_Buffer_Decouple(chanend c_mix_out
 #endif
 
 #ifdef NATIVE_DSD
+                unsigned prevDsdMode = dsdMode;
                 if(dataFormatOut == UAC_FORMAT_TYPEI_RAW_DATA)
                 {
                     dsdMode = DSD_MODE_NATIVE;
@@ -939,6 +952,13 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 else
                 {
                     dsdMode = DSD_MODE_OFF;
+                }
+
+                /* The host can change directly between PCM and native DSD
+                 * alternate settings. The audio loop must then restart. */
+                if(g_output_stream_active && (dsdMode != prevDsdMode))
+                {
+                    signal_dsd_mode_to_audio(c_mix_out, dsdMode, sampResOut);
                 }
 #endif
                 /* Wait for the audio code to request samples and respond with command */

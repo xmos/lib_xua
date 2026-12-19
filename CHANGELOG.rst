@@ -20,6 +20,8 @@ UNRELEASED
     are still accepted for compatibility.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
   * FIXED:     dsdMode is not reset after switching playback from Native DSD back to PCM
+  * FIXED:     AudioHub stays in the previous DSD mode when the host changes
+    directly between PCM and native DSD playback alternate settings
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,
     at 8 kHz and 16 kHz on high-speed USB (and at 24 kHz with small subslot
     and channel counts)
