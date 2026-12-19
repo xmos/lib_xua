@@ -20,6 +20,8 @@ UNRELEASED
     are still accepted for compatibility.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
   * FIXED:     dsdMode is not reset after switching playback from Native DSD back to PCM
+  * FIXED:     ``handle_audio_request()`` no longer runs the USB IN buffer code
+    when ``NUM_USB_CHAN_IN`` is 0
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,
     at 8 kHz and 16 kHz on high-speed USB (and at 24 kHz with small subslot
     and channel counts)
