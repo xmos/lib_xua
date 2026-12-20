@@ -177,10 +177,10 @@ const unsigned g_sampRes_Out_FS[OUTPUT_FORMAT_COUNT]    = {FS_STREAM_FORMAT_OUTP
 
 const unsigned g_sampRes_In_HS[INPUT_FORMAT_COUNT]     = {HS_STREAM_FORMAT_INPUT_1_RESOLUTION_BITS,
 #if(INPUT_FORMAT_COUNT > 1)
-                                                            HS_STREAM_FORMAT_OUTPUT_2_RESOLUTION_BITS,
+                                                            HS_STREAM_FORMAT_INPUT_2_RESOLUTION_BITS,
 #endif
 #if(INPUT_FORMAT_COUNT > 2)
-                                                            HS_STREAM_FORMAT_OUTPUT_3_RESOLUTION_BITS
+                                                            HS_STREAM_FORMAT_INPUT_3_RESOLUTION_BITS
 #endif
 };
 

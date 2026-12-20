@@ -55,6 +55,25 @@ set(APP_COMPILER_FLAGS_test_mixer_config ${APP_COMPILER_FLAGS}
                                          -DIN_VOLUME_IN_MIXER=1
                                          -DIN_VOLUME_AFTER_MIX=0)
 
+# Stream format descriptor test: three input and three output formats. In
+# each direction the three alternate settings have different subslot sizes,
+# and the three input resolutions are different. The input and output
+# resolutions also differ for each alternate setting, so that a value taken
+# from the other direction is detected.
+#   Input:  32 bits in 4 bytes, 16 bits in 2 bytes, 24 bits in 3 bytes
+#   Output: 24 bits in 4 bytes, 24 bits in 3 bytes, 16 bits in 2 bytes
+set(APP_COMPILER_FLAGS_test_ep0_stream_formats ${APP_COMPILER_FLAGS}
+                                               -DINPUT_FORMAT_COUNT=3
+                                               -DOUTPUT_FORMAT_COUNT=3
+                                               -DSTREAM_FORMAT_INPUT_1_RESOLUTION_BITS=32
+                                               -DSTREAM_FORMAT_INPUT_2_RESOLUTION_BITS=16
+                                               -DSTREAM_FORMAT_INPUT_3_RESOLUTION_BITS=24
+                                               -DHS_STREAM_FORMAT_INPUT_3_SUBSLOT_BYTES=3
+                                               -DSTREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS=24
+                                               -DSTREAM_FORMAT_OUTPUT_2_RESOLUTION_BITS=24
+                                               -DHS_STREAM_FORMAT_OUTPUT_2_SUBSLOT_BYTES=3
+                                               -DSTREAM_FORMAT_OUTPUT_3_RESOLUTION_BITS=16)
+
 # Enable auto gen of test runners
 set(LIB_UNITY_AUTO_TEST_RUNNER ON)
 
