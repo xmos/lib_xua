@@ -4,6 +4,8 @@ lib_xua change log
 UNRELEASED
 ---------
 
+  * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
+    feedback updates for both reference clock and MCLK sources.
   * CHANGED:   Improve documentation for audio clock and port configuration
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.
