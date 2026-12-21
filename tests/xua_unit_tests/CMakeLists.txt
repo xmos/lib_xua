@@ -38,6 +38,9 @@ endforeach()
 list(APPEND APP_COMPILER_FLAGS_test_hid -DUNIT_TEST_SIMPLE_REPORT)
 list(APPEND APP_COMPILER_FLAGS_test_hid_multi_report -DUNIT_TEST_MULTI_REPORT)
 
+# The feedback tests need the common flags, in particular UNITY_SUPPORT_64.
+set(APP_COMPILER_FLAGS_test_feedback ${APP_COMPILER_FLAGS})
+
 # Mixer config test uses the legacy (un-prefixed) mixer defines to check they are still honoured.
 # XUA_MAX_MIX_COUNT > XUA_MIX_INPUTS to check default weight setup when there are more mixes than inputs
 set(APP_COMPILER_FLAGS_test_mixer_config ${APP_COMPILER_FLAGS}
