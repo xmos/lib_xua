@@ -29,7 +29,7 @@
 #define MCLK_48                 (512 * 48000)
 #endif
 
-#define MIN_FREQ                (44100)
+#define MIN_FREQ                (16000)
 #define MAX_FREQ                (192000)
 
 #ifndef DEFAULT_FREQ
