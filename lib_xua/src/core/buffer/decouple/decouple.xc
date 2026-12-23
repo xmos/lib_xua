@@ -918,12 +918,15 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 unpackState = 0;
 
                 outUnderflow = 1;
-                if(outOverflow)
-                {
-                    /* If we were previously in overflow we wont have marked as ready */
-                    XUD_SetReady_OutPtr(aud_from_host_usb_ep, aud_from_host_fifo_start+4);
-                    outOverflow = 0;
-                }
+                /* The endpoint can still be ready at the previous write pointer.
+                 * Match the pending receive to the reset FIFO before acknowledging
+                 * SET_INTERFACE, or the first packet fails the buffer check below.
+                 * Discard a completion of the previous stream first. Its packet is
+                 * not at the reset write pointer. */
+                SET_SHARED_GLOBAL(g_aud_from_host_flag, 0);
+                SET_SHARED_GLOBAL(g_aud_from_host_buffer, aud_from_host_fifo_start);
+                XUD_SetReady_OutPtr(aud_from_host_usb_ep, aud_from_host_fifo_start+4);
+                outOverflow = 0;
 #endif
 
 #ifdef NATIVE_DSD
