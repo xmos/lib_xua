@@ -28,6 +28,7 @@ UNRELEASED
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
+  * FIXED:     The first USB OUT packet could be discarded when playback restarted.
   * FIXED:     dsdMode is not reset after switching playback from Native DSD back to PCM
   * FIXED:     AudioHub stays in the previous DSD mode when the host changes
     directly between PCM and native DSD playback alternate settings
