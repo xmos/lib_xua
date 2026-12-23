@@ -1,6 +1,6 @@
 // This file relates to internal XMOS infrastructure and should be ignored by external users
 
-@Library('xmos_jenkins_shared_library@v0.49.0') _
+@Library('xmos_jenkins_shared_library@v0.57.0') _
 
 getApproval()
 
@@ -66,14 +66,16 @@ pipeline {
           steps {
             warnError("Repo checks failed")
             {
-              runRepoChecks("${WORKSPACE}/${REPO_NAME}")
+              runRepoChecks(repo_dir: "${WORKSPACE}/${REPO_NAME}",
+                            tools_version: params.TOOLS_VERSION,
+                            infr_apps_version: params.INFR_APPS_VERSION)
             }
           }
         }
         stage('Doc build') {
           steps {
             dir(REPO_NAME) {
-              buildDocs()
+              buildDocs(xmosdocVersion: params.XMOSDOC_VERSION)
             }
           }
         }
