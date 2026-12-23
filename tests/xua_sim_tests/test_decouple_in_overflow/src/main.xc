@@ -42,6 +42,7 @@ extern xc_ptr aud_to_host_fifo_end;
 #define TEST_USB_FRAME_RATE_HZ         (8000) //HS
 #define SUBSLOT_SIZE_BYTES             (4)
 #define PACKET_SAMPLES_PER_CHAN        (TEST_SAMPLE_RATE_HZ/TEST_USB_FRAME_RATE_HZ)
+#define NEW_SAMPLE_RATE_HZ             (TEST_SAMPLE_RATE_HZ == 48000 ? 96000 : 48000)
 #define PACKET_SIZE_NOMINAL_BYTES      (PACKET_SAMPLES_PER_CHAN * SUBSLOT_SIZE_BYTES) * (NUM_USB_CHAN_IN)
 
 #define CMD_CHECK_UNDERFLOW            (1)
@@ -49,6 +50,7 @@ extern xc_ptr aud_to_host_fifo_end;
 #define CMD_CHECK_RAMP_START_OFFSET    (3)
 #define CMD_GEN_RAMP                   (4)
 #define CMD_DIE                        (5)
+#define CMD_CHANGE_RATE                (6)
 
 #define RAMP_START_VALUE               (100)
 
@@ -133,10 +135,20 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
 
     unsigned aud_to_host_buf_fill_level;
 
-    for(int iter=0; iter<2; iter++)
+    for(int iter=0; iter<3; iter++)
     {
         printstr("Iter ");
         printintln(iter);
+
+        if (iter == 2)
+        {
+            /* The recovery threshold must follow a rate change on an open stream. */
+            pktSamplesPerChan = NEW_SAMPLE_RATE_HZ / TEST_USB_FRAME_RATE_HZ;
+            currentPktSamples = pktSamplesPerChan;
+            g_speed = pktSamplesPerChan << 16;
+            Trigger_EP_Buffer(c_stim_ep, CMD_CHANGE_RATE);
+            Trigger_audiohub(c_stim_au, CMD_CHANGE_RATE, 1);
+        }
 
         // Empty -> overflow -> handle overflow
         while(1)
@@ -144,7 +156,7 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
             /* Setup next packet sizing */
             /* Note, technically we should not be doing +/- for freqs like 44.1 but for this test it's a 'don't care' */
             int pktSamplesAdjust = (int) (random_get_random_number(rg) % 3) - 1; // Rand number between -1 and 1
-            nextPktSamples = PACKET_SAMPLES_PER_CHAN + pktSamplesAdjust;
+            nextPktSamples = pktSamplesPerChan + pktSamplesAdjust;
             g_speed = (nextPktSamples << 16); // This has to be set before sending the current frame since empty space is made for the next packet at the end of the current packet itself.
 
             /* E.g. We expect 6 +/- 1 transfers per packet at 48000 */
@@ -250,6 +262,14 @@ int Fake_XUA_AudioHub(chanend c_aud, chanend c_stim)
             chkct(c_aud, XS1_CT_END);
             return 0;
         }
+        else if (cmd == CMD_CHANGE_RATE)
+        {
+            command = DoSampleTransfer(c_aud, readBuffNo, underflowWord);
+            assert(command == XUA_AUDCTL_SET_SAMPLE_FREQ);
+            unsigned rate = inuint(c_aud);
+            assert(rate == NEW_SAMPLE_RATE_HZ);
+            outct(c_aud, XS1_CT_END);
+        }
         else
         {
             for(int i = 0; i < NUM_USB_CHAN_IN; i++)
@@ -312,6 +332,20 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
 
         if(cmd == CMD_DIE)
             return 0;
+
+        if (cmd == CMD_CHANGE_RATE)
+        {
+            /* The rate change replaces the armed silence packet. */
+            unsafe
+            {
+                assert(*gp_inEpReady);
+                *gp_inEpReady = 0;
+            }
+            SET_SHARED_GLOBAL(g_streamChange_sampFreq, NEW_SAMPLE_RATE_HZ);
+            SET_SHARED_GLOBAL(g_streamChange_flag, XUA_AUDCTL_SET_SAMPLE_FREQ);
+            chkct(c_aud_ctl, XS1_CT_END);
+            continue;
+        }
 
         unsafe
         {
@@ -376,9 +410,10 @@ void DecoupleWrapper(chanend c_aud_ctl, chanend c_aud)
  * empty → overflow → handle overflow → empty → overflow → handle overflow → empty
  *
  * Notes:
- * Run the sequence twice to cover both cases:
+ * Run the sequence three times:
  * 1. Start from buffer empty with rdptr = wrptr = start
  * 2. Start from buffer empty with rdptr = wrptr ≠ start
+ * 3. Change the sample rate without reopening the stream
  */
 int main(void)
 {

@@ -9,5 +9,10 @@ handle_audio_request: Overflow detected and handled
 Fill level after handling overflow =\s*\d+, full fill level =\s*\d+
 Read till buffer empty
 Buffer empty
+Iter 2
+handle_audio_request: Overflow detected and handled
+Fill level after handling overflow =\s*\d+, full fill level =\s*\d+
+Read till buffer empty
+Buffer empty
 End test
 PASS
