@@ -2,7 +2,7 @@ lib_xua change log
 ==================
 
 UNRELEASED
----------
+----------
 
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
     feedback updates for both reference clock and MCLK sources.
@@ -22,6 +22,9 @@ UNRELEASED
     first window after startup or sample-rate change (#616).
   * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
     newest complete packets without scanning the FIFO.
+  * FIXED:     USB audio IN packets could contain repeated or out-of-order
+    samples when the host resumed polling after a FIFO overflow. The IN
+    endpoint now sends the older retained packet first.
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
