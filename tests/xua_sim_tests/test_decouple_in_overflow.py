@@ -44,7 +44,7 @@ def do_test(test_file, options, capfd, test_seed, sample_rate):
 
 # TODO parameterise with:
 # - usb bus speed
-@pytest.mark.parametrize("sample_rate", [16000, 44100, 48000, 96000, 192000])
+@pytest.mark.parametrize("sample_rate", [16000, 44100, 48000, 96000, 192000, "packed"])
 def test_decouple_in_overflow(test_file, options, capfd, test_seed, sample_rate):
     result = do_test(test_file, options, capfd, test_seed, sample_rate)
 
