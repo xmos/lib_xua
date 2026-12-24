@@ -576,6 +576,15 @@ __builtin_unreachable();
                 int previousSize;
                 assert(previousPacket >= aud_to_host_fifo_start && previousPacket < aud_to_host_fifo_end);
                 read_via_xc_ptr(previousSize, previousPacket);
+
+                /* XUD still holds the old head, which the next packet will
+                 * overwrite. Point it at the new head. Its completion then
+                 * pops that packet from the FIFO as normal. */
+                if (!inUnderflow)
+                {
+                    XUD_SetReady_InPtr(aud_to_host_usb_ep, previousPacket + 4, previousSize);
+                }
+
                 previousSize = (previousSize + 3) & ~0x3;
                 assert(previousSize >= 0);
                 assert(fillLevel >= 4 + previousSize + 4 + datasize);
