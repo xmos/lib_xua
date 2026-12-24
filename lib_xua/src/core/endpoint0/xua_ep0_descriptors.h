@@ -1883,8 +1883,8 @@ USB_Config_Descriptor_Audio2_t cfgDesc_Audio2=
         .bDescriptorType               = UAC_CS_DESCTYPE_INTERFACE,
         .bDescriptorSubtype            = UAC_CS_AS_INTERFACE_SUBTYPE_FORMAT_TYPE,
         .bFormatType                   = UAC_FORMAT_TYPE_I,
-        .bSubslotSize                  = HS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES,    /* TODO SUBSLOT_BYTES currently shared */
-        .bBitResolution                = HS_STREAM_FORMAT_INPUT_1_RESOLUTION_BITS,  /* TODO RESOLUTION_BITS currently shared */
+        .bSubslotSize                  = HS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES,
+        .bBitResolution                = HS_STREAM_FORMAT_INPUT_2_RESOLUTION_BITS,
     },
 
     /* Standard AS Isochronous Audio Data Endpoint Descriptor (4.10.1.1) */
@@ -1960,8 +1960,8 @@ USB_Config_Descriptor_Audio2_t cfgDesc_Audio2=
         .bDescriptorType               = UAC_CS_DESCTYPE_INTERFACE,
         .bDescriptorSubtype            = UAC_CS_AS_INTERFACE_SUBTYPE_FORMAT_TYPE,
         .bFormatType                   = UAC_FORMAT_TYPE_I,
-        .bSubslotSize                  = HS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES,    /* TODO SUBSLOT_BYTES currently shared */
-        .bBitResolution                = HS_STREAM_FORMAT_INPUT_1_RESOLUTION_BITS,  /* TODO RESOLUTION_BITS currently shared */
+        .bSubslotSize                  = HS_STREAM_FORMAT_INPUT_3_SUBSLOT_BYTES,
+        .bBitResolution                = HS_STREAM_FORMAT_INPUT_3_RESOLUTION_BITS,
     },
 
     /* Standard AS Isochronous Audio Data Endpoint Descriptor (4.10.1.1) */
