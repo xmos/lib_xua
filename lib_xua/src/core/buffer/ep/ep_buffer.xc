@@ -10,6 +10,7 @@
 #include "xua_commands.h"
 #include "xud.h"
 #include "testct_byref.h"
+#include "feedback.h"
 
 #if XUA_HID_ENABLED
 #include "xua_hid_report.h"
@@ -624,121 +625,33 @@ void XUA_Buffer_Ep(
                     unsigned usb_speed;
                     GET_SHARED_GLOBAL(usb_speed, g_curUsbSpeed);
 
+                    uint64_t full_result = feedback_ticks(u_tmp, lastClock, sampleFreq,
+                                                          usb_speed == XUD_SPEED_HS, XUA_FB_USE_REF_CLOCK);
+
 #if XUA_FB_USE_REF_CLOCK
-                    unsigned long long feedbackMul = 64ULL;
-
-                    if(usb_speed != XUD_SPEED_HS)
-                        feedbackMul = 8ULL;  /* TODO Use 4 instead of 8 to avoid windows LSB issues? */
-
-                    /* Number of MCLK ticks in this SOF period (E.g = 125 * 100 = 12500) */
-                    int count = u_tmp - lastClock;
-
-                    unsigned long long full_result = count * feedbackMul * sampleFreq;
-
-                    /* This section scales from the 100MHz ref clock to the current MCLK */
+                    /* Scale from the reference clock to the current MCLK. */
                     if (masterClockFreq == MCLK_48)
                     {
-                        clock_remainder += (full_result * XUA_FB_REF_MUL_48) % XUA_FB_REF_DIV_48;
-                        full_result = (full_result * XUA_FB_REF_MUL_48) / XUA_FB_REF_DIV_48;
-                        if (clock_remainder >= XUA_FB_REF_DIV_48)
-                        {
-                            clock_remainder -= XUA_FB_REF_DIV_48;
-                            full_result++;
-                        }
+                        full_result = feedback_scale(full_result, XUA_FB_REF_MUL_48, XUA_FB_REF_DIV_48, clock_remainder);
                     }
                     else //MCLK_441
                     {
-                        clock_remainder += (full_result * XUA_FB_REF_MUL_44) % XUA_FB_REF_DIV_44;
-                        full_result = (full_result * XUA_FB_REF_MUL_44) / XUA_FB_REF_DIV_44;
-                        if (clock_remainder >= XUA_FB_REF_DIV_44)
-                        {
-                            clock_remainder -= XUA_FB_REF_DIV_44;
-                            full_result++;
-                        }
+                        full_result = feedback_scale(full_result, XUA_FB_REF_MUL_44, XUA_FB_REF_DIV_44, clock_remainder);
                     }
-
+#endif
                     clockcounter += full_result;
 
                     /* Store MCLK for next time around... */
                     lastClock = u_tmp;
 
-                    /* Reset counts based on SOF counting.  Expect 16ms (128 HS SOFs/16 FS SOFS) per feedback poll
-                     * We always count 128 SOFs, so 16ms @ HS, 128ms @ FS */
+                    /* Update every 128 SOFs (16 ms at HS, 128 ms at FS). */
                     if(sofCount == 128)
                     {
                         sofCount = 0;
 
-                        clockcounter += mod_from_last_time;
-                        clocks = clockcounter / masterClockFreq;
-                        mod_from_last_time = clockcounter % masterClockFreq;
-
-                        if(usb_speed == XUD_SPEED_HS)
-                        {
-                            clocks <<= 3;
-                        }
-                        else
-                        {
-                            clocks <<= 6;
-                        }
-
-                        {
-                            int usb_speed;
-                            asm volatile("stw %0, dp[g_speed]"::"r"(clocks));   // g_speed = clocks
-
-                            GET_SHARED_GLOBAL(usb_speed, g_curUsbSpeed);
-
-                            if (usb_speed == XUD_SPEED_HS)
-                            {
-                                (fb_clocks, unsigned[])[0] = clocks;
-                            }
-                            else
-                            {
-                                (fb_clocks, unsigned[])[0] = clocks >> 2;
-                            }
-                        }
-                        clockcounter = 0;
-                    }
-#else
-                    /* Assuming 48kHz from a 24.576 master clock (0.0407uS period)
-                     * MCLK ticks per SOF = 125uS / 0.0407 = 3072 MCLK ticks per SOF.
-                     * expected Feedback is 48000/8000 = 6 samples. so 0x60000 in 16:16 format.
-                     * Average over 128 SOFs - 128 x 3072 = 0x60000.
-                     */
-
-                    unsigned long long feedbackMul = 64ULL;
-
-                    if(usb_speed != XUD_SPEED_HS)
-                        feedbackMul = 8ULL;  /* TODO Use 4 instead of 8 to avoid windows LSB issues? */
-
-                    /* Number of MCLK ticks in this SOF period (E.g = 125 * 24.576 = 3072) */
-                    int count = (int) ((short)(u_tmp - lastClock));
-
-                    unsigned long long full_result = count * feedbackMul * sampleFreq;
-
-                    clockcounter += full_result;
-
-                    /* Store MCLK for next time around... */
-                    lastClock = u_tmp;
-
-                    /* Reset counts based on SOF counting.  Expect 16ms (128 HS SOFs/16 FS SOFS) per feedback poll
-                     * We always count 128 SOFs, so 16ms @ HS, 128ms @ FS */
-                    if(sofCount == 128)
-                    {
-                        sofCount = 0;
-
-                        clockcounter += mod_from_last_time;
-                        clocks = clockcounter / masterClockFreq;
-                        mod_from_last_time = clockcounter % masterClockFreq;
-
-                        if(usb_speed == XUD_SPEED_HS)
-                        {
-                            clocks <<= 3;
-                        }
-                        else
-                        {
-                            clocks <<= 6;
-                        }
-#ifdef FB_TOLERANCE_TEST
+                        clocks = feedback_speed(clockcounter, masterClockFreq, mod_from_last_time,
+                                                usb_speed == XUD_SPEED_HS);
+#if defined(FB_TOLERANCE_TEST) && !XUA_FB_USE_REF_CLOCK
                         if (clocks > (expected_fb - FB_TOLERANCE) &&
                             clocks < (expected_fb + FB_TOLERANCE))
 #endif
@@ -756,14 +669,8 @@ void XUA_Buffer_Ep(
                                 fb_clocks[0] = clocks >> 2;
                             }
                         }
-#ifdef FB_TOLERANCE_TEST
-                        else
-                        {
-                        }
-#endif
                         clockcounter = 0;
                     }
-#endif
                     sofCount++;
                 }
 #endif

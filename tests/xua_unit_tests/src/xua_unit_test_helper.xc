@@ -8,6 +8,7 @@
 #include "../../../lib_xua/src/midi/midiinparse.h"
 #include "../../../lib_xua/src/midi/midioutparse.h"
 #include "../../../lib_xua/src/midi/queue.h"
+#include "feedback.h"
 
 #endif // __XC__
 
@@ -28,6 +29,22 @@ void AudioHwConfig(unsigned samFreq, unsigned mClk, unsigned dsdMode, unsigned s
 void AudioHwInit()
 {
     ; // nothing
+}
+
+// Exercise the endpoint's XC arithmetic from the C tests.
+uint64_t feedback_ticks_c_wrapper(unsigned now, unsigned last, unsigned rate, int hs, int ref)
+{
+    return feedback_ticks(now, last, rate, hs, ref);
+}
+
+uint64_t feedback_scale_c_wrapper(uint64_t ticks, uint64_t mul, uint64_t div, uint64_t &carry)
+{
+    return feedback_scale(ticks, mul, div, carry);
+}
+
+unsigned feedback_speed_c_wrapper(int64_t counter, unsigned mclk, unsigned &remainder, int hs)
+{
+    return feedback_speed(counter, mclk, remainder, hs);
 }
 
 unsigned random(unsigned &x){
@@ -100,4 +117,3 @@ unsigned queue_space_c_wrapper(const queue_t *q){
         return queue_space(*q);
     }
 }
-

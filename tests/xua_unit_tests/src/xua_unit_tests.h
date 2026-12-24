@@ -8,6 +8,11 @@
 #include "../../../lib_xua/src/midi/queue.h"
 
 #ifndef __XC__
+#include <stdint.h>
+uint64_t feedback_ticks_c_wrapper(unsigned now, unsigned last, unsigned rate, int hs, int ref);
+uint64_t feedback_scale_c_wrapper(uint64_t ticks, uint64_t mul, uint64_t div, uint64_t *carry);
+unsigned feedback_speed_c_wrapper(int64_t counter, unsigned mclk, unsigned *remainder, int hs);
+
 void midi_in_parse_c_wrapper(void * mips, unsigned cable_number, unsigned char b, unsigned * valid, unsigned * packed);
 void midi_out_parse_c_wrapper(unsigned tx_data, unsigned midi[3], unsigned * size);
 void reset_midi_state_c_wrapper(void *mips);
