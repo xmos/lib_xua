@@ -105,6 +105,7 @@ xc_ptr aud_to_host_fifo_end;
 xc_ptr g_aud_to_host_wrptr;
 xc_ptr g_aud_to_host_dptr;
 xc_ptr g_aud_to_host_rdptr;
+xc_ptr g_aud_to_host_older_pkt; /* The older of the two newest complete packets */
 int g_aud_to_host_fill_level;
 
 int aud_data_remaining_to_device = 0;
@@ -583,6 +584,7 @@ __builtin_unreachable();
                 SET_SHARED_GLOBAL(g_aud_to_host_rdptr, previousPacket);
             }
 
+            SET_SHARED_GLOBAL(g_aud_to_host_older_pkt, previousPacket);
             previousPacket = packetStart;
             SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
             sampsToWrite = totalSampsToWrite;
@@ -1085,6 +1087,32 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                     GetADCCounts(sampFreq, min, mid, max);
                     const int min_pkt_size = ((min * g_curSubSlot_In * g_numUsbChan_In + 3) & ~0x3) + 4;
                     const int max_pkt_size = ((max * g_curSubSlot_In * g_numUsbChan_In + 3) & ~0x3) + 4;
+
+                    /* More than two packets can be queued here: the first IN token of a
+                     * stream can be late, or two packets can arrive between two IN tokens.
+                     * Keep the two newest packets, as an overflow does. Otherwise the stream
+                     * stays in underflow until the FIFO overflows, and a full FIFO is lost. */
+                    if (fillLevel > (max_pkt_size*2))
+                    {
+                        int olderPacket, newerPacket, olderSize, newerSize;
+                        GET_SHARED_GLOBAL(olderPacket, g_aud_to_host_older_pkt);
+                        assert(olderPacket >= aud_to_host_fifo_start && olderPacket < aud_to_host_fifo_end);
+                        read_via_xc_ptr(olderSize, olderPacket);
+                        olderSize = ((olderSize + 3) & ~0x3) + 4;
+
+                        newerPacket = olderPacket + olderSize;
+                        if (newerPacket >= aud_to_host_fifo_end)
+                        {
+                            newerPacket = aud_to_host_fifo_start;
+                        }
+                        read_via_xc_ptr(newerSize, newerPacket);
+                        newerSize = ((newerSize + 3) & ~0x3) + 4;
+
+                        assert(fillLevel >= olderSize + newerSize);
+                        fillLevel = olderSize + newerSize;
+                        SET_SHARED_GLOBAL(g_aud_to_host_rdptr, olderPacket);
+                        SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
+                    }
 
                     /*
                         Come out of underflow if there are exactly 2 packets in the buffer.

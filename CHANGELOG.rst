@@ -6,6 +6,10 @@ UNRELEASED
 
   * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
     newest complete packets without scanning the FIFO.
+  * FIXED:     USB audio IN stream lost up to a full FIFO of audio when more
+    than two packets were queued before an IN token, for example when the
+    first IN token of a stream was late. The stream now keeps the two newest
+    packets and leaves underflow at that token.
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
     feedback updates for both reference clock and MCLK sources.
   * CHANGED:   Improve documentation for audio clock and port configuration
