@@ -280,9 +280,15 @@ __builtin_unreachable();
                 break;
 
             case 3:
+            {
 #if (STREAM_FORMAT_OUTPUT_SUBSLOT_3_USED == 0)
 __builtin_unreachable();
 #endif
+                /* Keep the unpacking state local until the whole frame has been sent. */
+                xc_ptr rdptr = g_aud_from_host_rdptr;
+                unsigned state = unpackState;
+                unsigned data = unpackData;
+
                 /* Note, in this case the unpacking of data is more of an overhead than the loop overhead
                  * so we do not currently make attempts to unroll */
                 for(int i = 0; i < g_numUsbChan_Out; i++)
@@ -293,30 +299,30 @@ __builtin_unreachable();
                     unsigned l;
 
                     /* Unpack 3 byte samples */
-                    switch (unpackState&0x3)
+                    switch (state&0x3)
                     {
                         case 0:
-                            read_via_xc_ptr(unpackData, g_aud_from_host_rdptr);
-                            g_aud_from_host_rdptr+=4;
-                            sample = unpackData << 8;
+                            read_via_xc_ptr(data, rdptr);
+                            rdptr+=4;
+                            sample = data << 8;
                             break;
                         case 1:
-                            sample = (unpackData >> 16);
-                            read_via_xc_ptr(unpackData, g_aud_from_host_rdptr);
-                            g_aud_from_host_rdptr+=4;
-                            sample = sample | (unpackData << 16);
+                            sample = (data >> 16);
+                            read_via_xc_ptr(data, rdptr);
+                            rdptr+=4;
+                            sample = sample | (data << 16);
                             break;
                         case 2:
-                            sample = (unpackData >> 8);
-                            read_via_xc_ptr(unpackData, g_aud_from_host_rdptr);
-                            g_aud_from_host_rdptr+=4;
-                            sample = sample | (unpackData<< 24);
+                            sample = (data >> 8);
+                            read_via_xc_ptr(data, rdptr);
+                            rdptr+=4;
+                            sample = sample | (data << 24);
                             break;
                         case 3:
-                            sample = unpackData & 0xffffff00;
+                            sample = data & 0xffffff00;
                             break;
                     }
-                    unpackState++;
+                    state++;
 
 #if (OUTPUT_VOLUME_CONTROL == 1) && (!XUA_OUT_VOLUME_IN_MIXER)
                     unsafe
@@ -330,7 +336,11 @@ __builtin_unreachable();
                     outuint(c_mix_out, sample);
 #endif
                 }
+                g_aud_from_host_rdptr = rdptr;
+                unpackState = state;
+                unpackData = data;
                 break;
+            }
 
             default:
                 __builtin_unreachable();
