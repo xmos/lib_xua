@@ -405,7 +405,12 @@ __builtin_unreachable();
 __builtin_unreachable();
 #endif
 
-                for(int i = 0; i < g_numUsbChan_In; i++)
+                /* Keep the count and volume pointer in registers across FIFO stores. */
+                const int channels = g_numUsbChan_In;
+#if (INPUT_VOLUME_CONTROL == 1) && (!XUA_IN_VOLUME_IN_MIXER)
+                unsigned int volatile * unsafe volume = multInPtr;
+#endif
+                for(int i = 0; i < channels; i++)
                 {
                     /* Receive sample */
                     int sample = inuint(c_mix_out);
@@ -417,7 +422,7 @@ __builtin_unreachable();
                     unsigned l;
                     unsafe
                     {
-                        mult = multInPtr[i];
+                        mult = volume[i];
                     }
                     {h, l} = macs(mult, sample, 0, 0);
                     sample = h << 3;
@@ -428,8 +433,11 @@ __builtin_unreachable();
                     sample = sample << 3;
 #endif
 #endif
-                    /* Write into fifo */
-                    write_via_xc_ptr(dPtr, sample);
+                    /* An XC store can dual-issue with the pointer increment. */
+                    unsafe
+                    {
+                        *(volatile int * unsafe)dPtr = sample;
+                    }
                     dPtr+=4;
                 }
 
