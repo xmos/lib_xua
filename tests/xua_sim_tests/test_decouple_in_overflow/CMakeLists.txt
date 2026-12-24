@@ -27,4 +27,7 @@ foreach(sample_rate IN ITEMS 16000 44100 48000 96000 192000)
                                        )
 endforeach()
 
+set(APP_COMPILER_FLAGS_packed ${COMMON_FLAGS}
+    -DDEFAULT_FREQ=48000 -DNUM_USB_CHAN_IN=1 -DHS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES=3)
+
 XMOS_REGISTER_APP()
