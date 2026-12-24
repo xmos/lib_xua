@@ -4,6 +4,8 @@ lib_xua change log
 UNRELEASED
 ---------
 
+  * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
+    newest complete packets without scanning the FIFO.
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
     feedback updates for both reference clock and MCLK sources.
   * CHANGED:   Improve documentation for audio clock and port configuration

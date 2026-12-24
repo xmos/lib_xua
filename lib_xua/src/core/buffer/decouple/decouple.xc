@@ -496,6 +496,7 @@ __builtin_unreachable();
         /* Total samps to write could start at 0 (i.e. no MCLK) so need to check for < 0) */
         if(sampsToWrite <= 0)
         {
+            static xc_ptr previousPacket;
             int speed, wrPtr;
             packState = 0;
 
@@ -503,6 +504,7 @@ __builtin_unreachable();
             int datasize = totalSampsToWrite * g_curSubSlot_In * g_numUsbChan_In;
 
             GET_SHARED_GLOBAL(wrPtr, g_aud_to_host_wrptr);
+            const xc_ptr packetStart = wrPtr;
             write_via_xc_ptr(wrPtr, datasize);
 
             /* Round up to nearest word - note, not needed for slotsize == 4! */
@@ -550,47 +552,20 @@ __builtin_unreachable();
 
             if (spaceRequired > BUFF_SIZE_IN - fillLevel)
             {
-                /* In pipe has filled its buffer - we need to overflow
-                 * Accept the packet, and throw away the oldest in the buffer */
-
-                unsigned sampFreq;
-                GET_SHARED_GLOBAL(sampFreq, g_streamChange_sampFreq);
-                int min, mid, max;
-                GetADCCounts(sampFreq, min, mid, max);
-                const int max_pkt_size = ((max * g_curSubSlot_In * g_numUsbChan_In + 3) & ~0x3) + 4;
-                int rdPtr;
-                GET_SHARED_GLOBAL(rdPtr, g_aud_to_host_rdptr);
-
-                /* Keep throwing away packets until buffer contains two packets */
-                do
-                {
-                    int wrPtr;
-                    GET_SHARED_GLOBAL(wrPtr, g_aud_to_host_wrptr);
-
-                    /* Read length of packet in buffer at read pointer */
-                    int datalength;
-                    asm volatile("ldw %0, %1[0]":"=r"(datalength):"r"(rdPtr));
-
-                    /* Round up datalength */
-                    datalength = ((datalength+3) & ~0x3) + 4;
-                    assert(datalength >= 4);
-                    assert(fillLevel >= datalength);
-
-                    /* Move read pointer on by length */
-                    fillLevel -= datalength;
-                    rdPtr += datalength;
-                    if (rdPtr >= aud_to_host_fifo_end)
-                    {
-                        rdPtr = aud_to_host_fifo_start;
-                    }
-
-                    assert(rdPtr < aud_to_host_fifo_end && msg("rdPtr must be within buffer"));
-
-                } while (fillLevel > 2 * max_pkt_size);
-
-                SET_SHARED_GLOBAL(g_aud_to_host_rdptr, rdPtr);
+                /* Keep the two newest complete packets. The FIFO cannot overflow
+                 * on the first packet after a reset, so previousPacket is valid.
+                 * Count both length words and padded payloads, even across wrap. */
+                int previousSize;
+                assert(previousPacket >= aud_to_host_fifo_start && previousPacket < aud_to_host_fifo_end);
+                read_via_xc_ptr(previousSize, previousPacket);
+                previousSize = (previousSize + 3) & ~0x3;
+                assert(previousSize >= 0);
+                assert(fillLevel >= 4 + previousSize + 4 + datasize);
+                fillLevel = 4 + previousSize + 4 + datasize;
+                SET_SHARED_GLOBAL(g_aud_to_host_rdptr, previousPacket);
             }
 
+            previousPacket = packetStart;
             SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
             sampsToWrite = totalSampsToWrite;
         }
@@ -1100,7 +1075,7 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                         For example, coming out of underflow with 3 packets in the buffer would mean handle_audio_request()
                         drops packets if 2 pkts are received from audio hub in 1 SOF period. Coming out of underflow with 4
                         packets would mean handle_audio_request would drop packets after writing 1 packet to the aud_to_host buffer.
-                        The upper bound is two maximum size packets, the level handle_audio_request() leaves after an overflow.
+                        The upper bound allows both packets retained after an overflow to be maximum size.
                     */
                     if ((fillLevel >= (min_pkt_size*2)) && (fillLevel <= (max_pkt_size*2)))
                     {
