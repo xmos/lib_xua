@@ -40,6 +40,7 @@ extern unsigned samplesIn[2][NUM_USB_CHAN_IN];
 #define CMD_CHECK_RAMP                 (2)
 #define CMD_GEN_RAMP                   (3)
 #define CMD_DIE                        (4)
+#define CMD_SKIP_RAMP                  (5)
 
 void GetADCCounts(unsigned samFreq, int &min, int &mid, int &max);
 
@@ -170,6 +171,20 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
     Trigger(c_stim_ep, CMD_CHECK_RAMP, 1);
     /* annnnd back into underflow...*/
     Trigger(c_stim_ep, CMD_CHECK_UNDERFLOW, 3);
+
+    /* Queue more than two packets before the next IN token, as a late first token
+     * of a stream does. The token that finds them still gets zeros. Decouple must
+     * then discard all but the two newest packets and send those two. */
+    for(int queued = 3; queued <= 5; queued += 2)
+    {
+        Trigger(c_stim_au, CMD_GEN_RAMP, queued * pktSamplesPerChan);
+        Trigger(c_stim_ep, CMD_CHECK_UNDERFLOW, 1);
+        c_stim_ep <: CMD_SKIP_RAMP;
+        c_stim_ep <: (queued - 2) * pktSamplesPerChan * NUM_USB_CHAN_IN;
+        Trigger(c_stim_ep, CMD_CHECK_RAMP, 2);
+        Trigger(c_stim_ep, CMD_CHECK_UNDERFLOW, 2);
+    }
+
     timer t;
     unsigned time;
     t :> time;
@@ -277,6 +292,15 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
 
         if(cmd == CMD_DIE)
             return 0;
+
+        if(cmd == CMD_SKIP_RAMP)
+        {
+            /* Decouple discarded this number of samples */
+            int count;
+            c_stim :> count;
+            ramp += count;
+            continue;
+        }
 
         unsafe
         {
