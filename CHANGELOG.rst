@@ -25,6 +25,8 @@ UNRELEASED
   * FIXED:     USB audio IN packets could contain repeated or out-of-order
     samples when the host resumed polling after a FIFO overflow. The IN
     endpoint now sends the older retained packet first.
+  * FIXED:     Packed 24-bit USB audio IN packets with an odd number of samples
+    could contain stale data in the last sample.
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
