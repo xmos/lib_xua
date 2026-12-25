@@ -28,7 +28,7 @@
 
 /* From xua_audiohub.xc */
 extern unsigned samplesOut[NUM_USB_CHAN_OUT];
-extern unsigned samplesIn[2][NUM_USB_CHAN_IN];
+extern unsigned samplesIn[2][XUA_MAX(NUM_USB_CHAN_IN, I2S_CHANS_ADC)];
 #include "xua_audiohub_st.h"
 
 /* From decouple.xc */
@@ -40,7 +40,7 @@ extern xc_ptr aud_to_host_fifo_end;
 
 #define TEST_SAMPLE_RATE_HZ            (DEFAULT_FREQ)
 #define TEST_USB_FRAME_RATE_HZ         (8000) //HS
-#define SUBSLOT_SIZE_BYTES             (4)
+#define SUBSLOT_SIZE_BYTES             HS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES
 #define PACKET_SAMPLES_PER_CHAN        (TEST_SAMPLE_RATE_HZ/TEST_USB_FRAME_RATE_HZ)
 #define NEW_SAMPLE_RATE_HZ             (TEST_SAMPLE_RATE_HZ == 48000 ? 96000 : 48000)
 #define PACKET_SIZE_NOMINAL_BYTES      (PACKET_SAMPLES_PER_CHAN * SUBSLOT_SIZE_BYTES * NUM_USB_CHAN_IN)
@@ -53,6 +53,17 @@ extern xc_ptr aud_to_host_fifo_end;
 #define CMD_CHANGE_RATE                (6)
 
 #define RAMP_START_VALUE               (100)
+
+static unsigned ramp_sample(unsigned ramp)
+{
+    /* Vary all three payload bytes so a missing final byte is visible. */
+    return SUBSLOT_SIZE_BYTES == 3 ? 0x81713100u + ramp * 0x01010100u : ramp;
+}
+
+static int packet_bytes(int frames)
+{
+    return 4 + ((frames * NUM_USB_CHAN_IN * SUBSLOT_SIZE_BYTES + 3) & ~3);
+}
 
 void GetADCCounts(unsigned samFreq, int &min, int &mid, int &max);
 
@@ -142,12 +153,29 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
 
         if (iter == 2)
         {
+            if (SUBSLOT_SIZE_BYTES == 3)
+            {
+                /* Discard a partial word at the rate change. */
+                Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, 1);
+                total_samples_written_per_channel++;
+            }
             /* Check recovery after a rate change on an open stream. */
             pktSamplesPerChan = NEW_SAMPLE_RATE_HZ / TEST_USB_FRAME_RATE_HZ;
             currentPktSamples = pktSamplesPerChan;
             g_speed = pktSamplesPerChan << 16;
             Trigger_EP_Buffer(c_stim_ep, CMD_CHANGE_RATE);
             Trigger_audiohub(c_stim_au, CMD_CHANGE_RATE, 1);
+
+            if (SUBSLOT_SIZE_BYTES == 3)
+            {
+                /* Check the first packet before overflow can discard it. */
+                Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, 2 * pktSamplesPerChan);
+                Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
+                int first = RAMP_START_VALUE + total_samples_written_per_channel * NUM_USB_CHAN_IN;
+                Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET, first);
+                Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
+                total_samples_written_per_channel += 2 * pktSamplesPerChan;
+            }
         }
 
         int previousPktSamples = 0;
@@ -155,7 +183,12 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
         while(1)
         {
             /* Setup next packet sizing */
-            if (TEST_SAMPLE_RATE_HZ == 16000 && iter == 0)
+            if (SUBSLOT_SIZE_BYTES == 3 && iter < 2)
+            {
+                /* #629: five and seven mono samples leave three and one bytes. */
+                nextPktSamples = currentPktSamples == 5 ? 7 : 5;
+            }
+            else if (TEST_SAMPLE_RATE_HZ == 16000 && iter == 0)
             {
                 /* Place one short packet just before overflow. Three packets
                  * (20 + 20 + 12 bytes) fit below the old 56-byte limit. */
@@ -201,7 +234,7 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
 
         // Use the generated packet sizes, independent of the reported fill level.
         int post_overflow_recovery_samples_in_buf = (previousPktSamples + currentPktSamples) * NUM_USB_CHAN_IN;
-        assert(aud_to_host_buf_fill_level == 2 * 4 + post_overflow_recovery_samples_in_buf * SUBSLOT_SIZE_BYTES);
+        assert(aud_to_host_buf_fill_level == packet_bytes(previousPktSamples) + packet_bytes(currentPktSamples));
         currentPktSamples = nextPktSamples;
 
         // Ensure the buffer contains only the 2 most recent packets after recovery.
@@ -291,7 +324,7 @@ int Fake_XUA_AudioHub(chanend c_aud, chanend c_stim)
         {
             for(int i = 0; i < NUM_USB_CHAN_IN; i++)
             {
-                samplesIn[readBuffNo][i] = (ramp++);
+                samplesIn[readBuffNo][i] = ramp_sample(ramp++);
             }
             unsigned command = DoSampleTransfer(c_aud, readBuffNo, underflowWord);
             readBuffNo = !readBuffNo;
@@ -333,7 +366,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
     // TODO change to SET_SAMPLE_RATE?
     SET_SHARED_GLOBAL(g_formatChange_NumChans, NUM_USB_CHAN_IN);
     SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
-    SET_SHARED_GLOBAL(g_formatChange_SampRes, SUBSLOT_SIZE_BYTES * 4);
+    SET_SHARED_GLOBAL(g_formatChange_SampRes, SUBSLOT_SIZE_BYTES * 8);
     SET_SHARED_GLOBAL(g_streamChange_flag, XUA_AUDCTL_SET_STREAM_INPUT_START);
 
     /* Note this would normally be received by the Endpoint0 task */
@@ -376,6 +409,18 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
 
         unsafe
         {
+#if SUBSLOT_SIZE_BYTES == 3
+            volatile unsigned char * unsafe bytes = (volatile unsigned char * unsafe) gp_pktBuffer;
+            assert(length > 0 && length % 3 == 0);
+            assert(cmd == CMD_CHECK_RAMP || cmd == CMD_CHECK_RAMP_START_OFFSET || cmd == CMD_CHECK_UNDERFLOW);
+            for(int i = 0; i < length; i += 3)
+            {
+                unsigned expected = cmd == CMD_CHECK_UNDERFLOW ? 0 : ramp_sample(ramp++);
+                assert(bytes[i] == ((expected >> 8) & 0xff));
+                assert(bytes[i+1] == ((expected >> 16) & 0xff));
+                assert(bytes[i+2] == (expected >> 24));
+            }
+#else
             for(int i = 0; i < length/sizeof(int); i++)
             {
                 int checkValue = 0;
@@ -395,6 +440,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
 
                 ramp += ((cmd == CMD_CHECK_RAMP) || (cmd == CMD_CHECK_RAMP_START_OFFSET));
             }
+#endif
         }
 
         /* Wait some time emulating delay before sending packet */

@@ -445,9 +445,13 @@ __builtin_unreachable();
             }
 
             case 3:
+            {
 #if (STREAM_FORMAT_INPUT_SUBSLOT_3_USED == 0)
 __builtin_unreachable();
 #endif
+                unsigned state = packState;
+                unsigned data = packData;
+
                 for(int i = 0; i < g_numUsbChan_In; i++)
                 {
                     /* Receive sample */
@@ -464,34 +468,30 @@ __builtin_unreachable();
                     {h, l} = macs(mult, sample, 0, 0);
                     sample = h << 3;
 #endif
-                    /* Pack 3 byte samples */
-                    switch (packState&0x3)
+                    /* Four left-aligned samples fill three words. Phases 1, 2
+                     * and 3 take one, two and three bytes from this sample. */
+                    unsigned phase = state++ & 3;
+                    if (phase != 0)
                     {
-                        case 0:
-                            packData = sample;
-                            break;
-                        case 1:
-                            packData = (packData >> 8) | ((sample & 0xff00)<<16);
-                            write_via_xc_ptr(dPtr, packData);
-                            dPtr+=4;
-                            write_via_xc_ptr(dPtr, sample>>16);
-                            packData = sample;
-                            break;
-                        case 2:
-                            packData = (packData>>16) | ((sample & 0xffff00) << 8);
-                            write_via_xc_ptr(dPtr, packData);
-                            dPtr+=4;
-                            packData = sample;
-                            break;
-                        case 3:
-                            packData = (packData >> 24) | (sample & 0xffffff00);
-                            write_via_xc_ptr(dPtr, packData);
-                            dPtr+=4;
-                            break;
+                        unsigned bits = phase * 8;
+                        unsigned word = (data >> bits) | (((unsigned)sample >> 8) << (32 - bits));
+                        write_via_xc_ptr(dPtr, word);
+                        dPtr+=4;
                     }
-                    packState++;
+                    data = sample;
                 }
+
+                /* On the last frame, write the remaining three, two or one
+                 * bytes before the packet is committed to the FIFO. */
+                unsigned phase = state & 3;
+                if (sampsToWrite == 1 && phase != 0)
+                {
+                    write_via_xc_ptr(dPtr, data >> (phase * 8));
+                }
+                packState = state;
+                packData = data;
                 break;
+            }
 
             default:
                 __builtin_unreachable();
@@ -637,6 +637,8 @@ static inline void SetupZerosSendBuffer(XUD_ep aud_to_host_usb_ep, unsigned samp
      * over flow and this to be reset */
     SET_SHARED_GLOBAL(sampsToWrite, mid);
     SET_SHARED_GLOBAL(totalSampsToWrite, mid);
+    /* A rate or format change can discard a partially packed word. */
+    SET_SHARED_GLOBAL(packState, 0);
 
     mid *= g_numUsbChan_In * slotSize;
 

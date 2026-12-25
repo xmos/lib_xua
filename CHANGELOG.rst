@@ -6,6 +6,8 @@ UNRELEASED
 
   * FIXED:     Asynchronous feedback counting 129 SOFs instead of 128 on the
     first window after startup or sample-rate change (#616).
+  * FIXED:     Packed 24-bit USB audio IN packets with an odd number of samples
+    could contain stale data in the last sample.
   * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
     newest complete packets without scanning the FIFO.
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
