@@ -4,6 +4,8 @@ lib_xua change log
 UNRELEASED
 ---------
 
+  * FIXED:     Asynchronous feedback counting 129 SOFs instead of 128 on the
+    first window after startup or sample-rate change (#616).
   * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
     newest complete packets without scanning the FIFO.
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
