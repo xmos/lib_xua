@@ -986,6 +986,24 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 g_output_stream_active = (cmd == XUA_AUDCTL_SET_STREAM_OUTPUT_STOP) ? 0 : g_output_stream_active;
                 check_and_signal_stream_event_to_audio(c_mix_out, dsdMode, sampResOut);
 
+#if (NUM_USB_CHAN_OUT > 0)
+                if (!g_any_stream_active_current)
+                {
+                    /* AudioHub has stopped before it played the samples that are
+                     * still queued. Discard them. If they stay, AudioHub plays
+                     * them when capture starts it again, before playback starts. */
+                    xc_ptr wrPtr;
+                    GET_SHARED_GLOBAL(wrPtr, g_aud_from_host_wrptr);
+                    SET_SHARED_GLOBAL(g_aud_from_host_rdptr, wrPtr);
+                    SET_SHARED_GLOBAL(aud_data_remaining_to_device, 0);
+                    unpackState = 0;
+                    outUnderflow = 1;
+                    /* Also discard a packet that completed before this command.
+                     * Playback start makes the endpoint ready again. */
+                    SET_SHARED_GLOBAL(g_aud_from_host_flag, 0);
+                }
+#endif
+
                 /* ACK back to EP0 */
                 asm volatile("outct res[%0],%1"::"r"(buffer_aud_ctl_chan),"r"(XS1_CT_END));
                 SET_SHARED_GLOBAL(g_streamChangeOngoing, XUA_AUDCTL_NO_COMMAND);
