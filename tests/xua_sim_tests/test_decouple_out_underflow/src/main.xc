@@ -93,23 +93,28 @@ static void checkAudio(chanend c_stim_au, CheckType_t type, int expected)
     chkct(c_stim_au, XS1_CT_END);
 }
 
-static void playback(chanend c_stim_au, chanend c_aud_ctl, int start)
+/* Start or stop one stream. The audio hub gets a command only when the first
+ * stream starts or the last stream stops. */
+static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int audioCommand)
 {
-    int cmd = start ? XUA_AUDCTL_SET_STREAM_OUTPUT_START : XUA_AUDCTL_SET_STREAM_OUTPUT_STOP;
-    if (start)
-    {
-        SET_SHARED_GLOBAL(g_formatChange_NumChans, NUM_USB_CHAN_OUT);
-        SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
-        SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * SUBSLOT_SIZE_BYTES);
-        SET_SHARED_GLOBAL(g_formatChange_DataFormat, UAC_FORMAT_TYPEI_PCM);
-    }
+    SET_SHARED_GLOBAL(g_formatChange_NumChans, numChans);
+    SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
+    SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * SUBSLOT_SIZE_BYTES);
+    SET_SHARED_GLOBAL(g_formatChange_DataFormat, UAC_FORMAT_TYPEI_PCM);
     SET_SHARED_GLOBAL(g_streamChangeOngoing, cmd);
     SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
     /* Decouple disables the sample interrupt before it consumes the command. */
     while (cmd != XUA_AUDCTL_NO_COMMAND)
         GET_SHARED_GLOBAL(cmd, g_streamChange_flag);
-    checkAudio(c_stim_au, CHECK_COMMAND, start ? XUA_AUD_SET_AUDIO_START : XUA_AUD_SET_AUDIO_STOP);
+    if (audioCommand != XUA_AUDCTL_NO_COMMAND)
+        checkAudio(c_stim_au, CHECK_COMMAND, audioCommand);
     chkct(c_aud_ctl, XS1_CT_END);
+}
+
+static void playback(chanend c_stim_au, chanend c_aud_ctl, int start)
+{
+    setStream(c_stim_au, c_aud_ctl, start ? XUA_AUDCTL_SET_STREAM_OUTPUT_START : XUA_AUDCTL_SET_STREAM_OUTPUT_STOP,
+              NUM_USB_CHAN_OUT, start ? XUA_AUD_SET_AUDIO_START : XUA_AUD_SET_AUDIO_STOP);
 }
 
 #define STIM_AUDIO_DELAY (3000)
@@ -240,6 +245,85 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         checkAudio(c_stim_au, CHECK_RAMP, firstSample);
     }
 
+    /* Playback stops last, with a part of a packet in the FIFO, thus the audio
+     * hub stops and cannot play these samples. Capture then starts the audio
+     * hub again. It must get no sample of the stopped playback stream. */
+    playback(c_stim_au, c_aud_ctl, 0);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, XUA_AUD_SET_AUDIO_START);
+    for (int i = 0; i < 2 * PACKET_SAMPLES_PER_CHAN; ++i)
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+
+    /* Playback starts while capture is active. It begins with its own first sample. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    {
+        int firstSample = rampCheck;
+        for (int bytes = 0; bytes < OUT_BUFFER_PREFILL; bytes += PACKET_SIZE_NOMINAL_BYTES + 4)
+        {
+            c_stim_ep <: (int)GEN_RAMP;
+            c_stim_ep <: (int)PACKET_SIZE_NOMINAL_BYTES;
+            rampCheck += PACKET_SIZE_NOMINAL_BYTES / sizeof(unsigned);
+            t :> time;
+            t when timerafter(time + STIM_AUDIO_DELAY) :> void;
+        }
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+        checkAudio(c_stim_au, CHECK_RAMP, firstSample);
+    }
+
+    /* A packet completes before the last stream stops, but decouple sees the
+     * stop first. It has the maximum size, thus it alone is the prefill.
+     * Decouple must discard it. Start with an empty FIFO: the rate change
+     * resets the write pointer, and the packet must be at that pointer. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_STOP, NUM_USB_CHAN_IN, XUA_AUDCTL_NO_COMMAND);
+    playback(c_stim_au, c_aud_ctl, 0);
+    playback(c_stim_au, c_aud_ctl, 1);
+    {
+        int cmd = XUA_AUDCTL_SET_SAMPLE_FREQ;
+        SET_SHARED_GLOBAL(g_streamChange_sampFreq, TEST_SAMPLE_RATE_HZ);
+        SET_SHARED_GLOBAL(g_streamChangeOngoing, cmd);
+        SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
+        /* Decouple now waits for the audio hub, with the endpoint ready. */
+        while (cmd != XUA_AUDCTL_NO_COMMAND)
+            GET_SHARED_GLOBAL(cmd, g_streamChange_flag);
+
+        c_stim_ep <: (int)GEN_RAMP;
+        c_stim_ep <: (int)(OUT_BUFFER_PREFILL - 4);
+        rampCheck += (OUT_BUFFER_PREFILL - 4) / sizeof(unsigned);
+        unsigned completed = 0;
+        while (!completed)
+            GET_SHARED_GLOBAL(completed, g_aud_from_host_flag);
+
+        /* The rate change ends with "continue", thus decouple sees this
+         * command before the completion. */
+        cmd = XUA_AUDCTL_SET_STREAM_OUTPUT_STOP;
+        SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
+
+        checkAudio(c_stim_au, CHECK_COMMAND, XUA_AUDCTL_SET_SAMPLE_FREQ);
+        chkct(c_aud_ctl, XS1_CT_END);
+        while (cmd != XUA_AUDCTL_NO_COMMAND)
+            GET_SHARED_GLOBAL(cmd, g_streamChange_flag);
+        checkAudio(c_stim_au, CHECK_COMMAND, XUA_AUD_SET_AUDIO_STOP);
+        chkct(c_aud_ctl, XS1_CT_END);
+    }
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, XUA_AUD_SET_AUDIO_START);
+    for (int i = 0; i < 2 * PACKET_SAMPLES_PER_CHAN; ++i)
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+
+    /* The next playback stream arms the endpoint again and starts with its own first sample. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    {
+        int firstSample = rampCheck;
+        for (int bytes = 0; bytes < OUT_BUFFER_PREFILL; bytes += PACKET_SIZE_NOMINAL_BYTES + 4)
+        {
+            c_stim_ep <: (int)GEN_RAMP;
+            c_stim_ep <: (int)PACKET_SIZE_NOMINAL_BYTES;
+            rampCheck += PACKET_SIZE_NOMINAL_BYTES / sizeof(unsigned);
+            t :> time;
+            t when timerafter(time + STIM_AUDIO_DELAY) :> void;
+        }
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+        checkAudio(c_stim_au, CHECK_RAMP, firstSample);
+    }
+
     c_stim_au <: -1;
     printstr("PASS\n");
     exit(0);
@@ -317,6 +401,12 @@ XUD_Result_t XUD_SetReady_OutPtr(XUD_ep ep, unsigned addr)
     return XUD_RES_OKAY;
 }
 
+/* Capture has no endpoint in this test. Decouple only marks it ready. */
+XUD_Result_t XUD_SetReady_InPtr(XUD_ep ep, unsigned addr, int length)
+{
+    return XUD_RES_OKAY;
+}
+
 extern unsigned outAudioBuff[];
 
 int Fake_XUA_Buffer_Ep(chanend c_stim)
@@ -337,6 +427,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim)
 
     xc_ptr aud_from_host_buffer = 0;
     SET_SHARED_GLOBAL(g_aud_from_host_flag, 1);
+    SET_SHARED_GLOBAL(g_aud_to_host_flag, 1);
 
     while(!aud_from_host_buffer)
         GET_SHARED_GLOBAL(aud_from_host_buffer, g_aud_from_host_buffer);
