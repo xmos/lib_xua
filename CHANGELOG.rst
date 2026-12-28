@@ -20,6 +20,10 @@ UNRELEASED
     are still accepted for compatibility.
   * FIXED:     Asynchronous feedback counting 129 SOFs instead of 128 on the
     first window after startup or sample-rate change (#616).
+  * FIXED:     USB audio IN stream lost up to a full FIFO of audio when more
+    than two packets were queued before an IN token, for example when the
+    first IN token of a stream was late. The stream now keeps the two newest
+    packets and leaves underflow at that token.
   * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
     newest complete packets without scanning the FIFO.
   * FIXED:     USB audio IN packets could contain repeated or out-of-order
