@@ -307,14 +307,16 @@ __builtin_unreachable();
                             rdptr+=4;
                             sample = data << 8;
                             break;
+                        /* The least significant byte of the remaining data
+                         * is part of the previous sample. Do not keep it. */
                         case 1:
-                            sample = (data >> 16);
+                            sample = (data >> 24) << 8;
                             read_via_xc_ptr(data, rdptr);
                             rdptr+=4;
                             sample = sample | (data << 16);
                             break;
                         case 2:
-                            sample = (data >> 8);
+                            sample = (data >> 16) << 8;
                             read_via_xc_ptr(data, rdptr);
                             rdptr+=4;
                             sample = sample | (data << 24);
