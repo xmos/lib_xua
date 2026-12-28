@@ -40,7 +40,12 @@ extern xc_ptr aud_to_host_fifo_end;
 
 #define TEST_SAMPLE_RATE_HZ            (DEFAULT_FREQ)
 #define TEST_USB_FRAME_RATE_HZ         (8000) //HS
+/* The stream uses the first input format, or the second one */
+#if defined(TEST_INPUT_FORMAT) && (TEST_INPUT_FORMAT == 2)
+#define SUBSLOT_SIZE_BYTES             HS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES
+#else
 #define SUBSLOT_SIZE_BYTES             HS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES
+#endif
 #define PACKET_SAMPLES_PER_CHAN        (TEST_SAMPLE_RATE_HZ/TEST_USB_FRAME_RATE_HZ)
 #define NEW_SAMPLE_RATE_HZ             (TEST_SAMPLE_RATE_HZ == 48000 ? 96000 : 48000)
 #define PACKET_SIZE_NOMINAL_BYTES      (PACKET_SAMPLES_PER_CHAN * SUBSLOT_SIZE_BYTES * NUM_USB_CHAN_IN)

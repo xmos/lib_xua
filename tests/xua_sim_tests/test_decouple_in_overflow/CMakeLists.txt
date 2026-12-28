@@ -30,4 +30,13 @@ endforeach()
 set(APP_COMPILER_FLAGS_packed ${COMMON_FLAGS}
     -DDEFAULT_FREQ=48000 -DNUM_USB_CHAN_IN=1 -DHS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES=3)
 
+# Only the second input format has three-byte subslots. The buffering code
+# must have the packing code for a subslot size that the first format does
+# not use.
+set(APP_COMPILER_FLAGS_packed_second_format ${COMMON_FLAGS}
+    -DDEFAULT_FREQ=48000 -DNUM_USB_CHAN_IN=1 -DINPUT_FORMAT_COUNT=2 -DTEST_INPUT_FORMAT=2
+    -DFS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES=4
+    -DSTREAM_FORMAT_INPUT_2_RESOLUTION_BITS=24
+    -DHS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES=3 -DFS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES=3)
+
 XMOS_REGISTER_APP()
