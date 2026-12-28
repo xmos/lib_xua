@@ -87,6 +87,36 @@ Since the DoP specification requires header bytes this eats into the data bandwi
 has no such overhead and can therefore transfer the same DSD rate at half the effective PCM rate of DoP.
 Such a property may be desired when supporting DSD128 without exposing a 352.8kHz PCM rate, for example.
 
+Changes between DSD and PCM
+---------------------------
+
+The Audio/I2S thread runs I2S or DSD, not the two together. While it is in a DSD mode it does not
+capture audio from the I2S inputs.
+
+.. list-table:: Start and end of each DSD mode
+   :header-rows: 1
+   :widths: 14 38 48
+
+   * - Mode
+     - Starts
+     - Ends
+   * - DoP
+     - The design gets an un-interrupted run of DoP markers at a PCM sample rate above 96kHz.
+     - A sample has no DoP marker, the playback stream stops, or the sample rate changes.
+   * - Native
+     - The host starts a playback stream with the Native DSD alternate setting.
+     - The host starts a playback stream with a PCM alternate setting, or starts a recording
+       stream while no playback stream is active.
+
+If playback data is late during a DoP stream, the design stays in DoP and outputs DSD silence. It
+does not change to PCM and back.
+
+When a DoP playback stream stops, the design changes to PCM, thus a recording stream gets audio from
+the I2S inputs. After a Native DSD playback stream stops, the design stays in Native DSD and outputs
+DSD silence until one of the events in the table.
+
+With ``XUA_LOW_POWER_NON_STREAMING`` the Audio/I2S thread also stops when the last stream stops.
+
 Ports
 -----
 
