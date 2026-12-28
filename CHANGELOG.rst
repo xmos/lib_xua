@@ -6,7 +6,9 @@ UNRELEASED
 
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
     feedback updates for both reference clock and MCLK sources.
-  * CHANGED:   Improve documentation for audio clock and port configuration.
+  * CHANGED:   Improved the documentation of audio clock and port
+    configuration, corrected the USB Audio configuration, endpoint and tile
+    placement examples, and clarified DFU configuration when using lib_dfu.
   * CHANGED:   Mixer configuration defines renamed for consistency with the
     other lib_xua options: ``MIXER`` -> ``XUA_MIXER_EN``, ``MAX_MIX_COUNT`` ->
     ``XUA_MAX_MIX_COUNT``, ``MIX_INPUTS`` -> ``XUA_MIX_INPUTS``,
@@ -24,22 +26,15 @@ UNRELEASED
     than two packets were queued before an IN token, for example when the
     first IN token of a stream was late. The stream now keeps the two newest
     packets and leaves underflow at that token.
-  * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
-    newest complete packets without scanning the FIFO.
-  * FIXED:     USB audio IN packets could contain repeated or out-of-order
-    samples when the host resumed polling after a FIFO overflow. The IN
-    endpoint now sends the older retained packet first.
+  * FIXED:     USB audio capture could repeat or reorder samples after a FIFO
+    overflow. Recovery now retains the two newest complete packets in order.
   * FIXED:     Packed 24-bit USB audio IN packets with an odd number of samples
     could contain stale data in the last sample.
-  * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
-    examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
-  * FIXED:     The first USB OUT packet could be discarded when playback restarted.
-  * FIXED:     Samples of a stopped playback stream could play when capture
-    started before the next playback stream.
-  * FIXED:     dsdMode is not reset after switching playback from Native DSD back to PCM
-  * FIXED:     AudioHub stays in the previous DSD mode when the host changes
-    directly between PCM and native DSD playback alternate settings
+  * FIXED:     Restarting USB audio playback could lose the first packet, or
+    play samples from the previous stream when capture started first.
+  * FIXED:     AudioHub could remain in the previous mode when switching
+    between PCM and native DSD playback.
   * FIXED:     ``handle_audio_request()`` no longer runs the USB IN buffer code
     when ``NUM_USB_CHAN_IN`` is 0
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,
@@ -51,8 +46,6 @@ UNRELEASED
   * FIXED:     I2S output up-sampling (``AUD_TO_USB_RATIO`` of 3) using one
     delay line for both channels of an I2S data line, so that the two channels
     were mixed and incorrectly filtered
-  * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
-    newest complete packets without scanning the FIFO.
 
 5.5.0
 -----
