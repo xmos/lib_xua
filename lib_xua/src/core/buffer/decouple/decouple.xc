@@ -566,8 +566,9 @@ __builtin_unreachable();
             }
 
             /* Must allow space for at least one sample per channel, as these are written at the beginning of
-             * the interrupt handler even if totalSampsToWrite is zero (will be overwritten by a later packet). */
-            int spaceRequired = XUA_MAX(totalSampsToWrite, 1) * g_numUsbChan_In * g_curSubSlot_In + 4;
+             * the interrupt handler even if totalSampsToWrite is zero (will be overwritten by a later packet).
+             * The FIFO holds each packet rounded up to a whole word. */
+            int spaceRequired = ((XUA_MAX(totalSampsToWrite, 1) * g_numUsbChan_In * g_curSubSlot_In + 3) & ~0x3) + 4;
 
             if (spaceRequired > BUFF_SIZE_IN - fillLevel)
             {

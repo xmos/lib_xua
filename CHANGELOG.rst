@@ -28,6 +28,9 @@ UNRELEASED
     packets and leaves underflow at that token.
   * FIXED:     USB audio capture could repeat or reorder samples after a FIFO
     overflow. Recovery now retains the two newest complete packets in order.
+  * FIXED:     The USB audio IN FIFO could accept a packet that was up to three
+    bytes larger than its free space, when the packet was not a whole number
+    of words (possible with two-byte and three-byte subslots).
   * FIXED:     Packed 24-bit USB audio IN packets with an odd number of samples
     could contain stale data in the last sample.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.

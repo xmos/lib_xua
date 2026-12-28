@@ -185,10 +185,21 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
         while(1)
         {
             /* Setup next packet sizing */
-            if (SUBSLOT_SIZE_BYTES == 3 && iter < 2)
+            if (SUBSLOT_SIZE_BYTES == 3 && iter == 0)
             {
                 /* #629: five and seven mono samples leave three and one bytes. */
                 nextPktSamples = currentPktSamples == 5 ? 7 : 5;
+            }
+            else if (SUBSLOT_SIZE_BYTES == 3 && iter == 1)
+            {
+                /* A packet of seven mono samples has 21 bytes, and uses a
+                 * length word and 24 bytes in the FIFO. Fill the FIFO until
+                 * it has space for the 21 bytes but not for the 24 bytes,
+                 * then send that packet. Decouple must find the overflow
+                 * from the size that the packet has in the FIFO. */
+                int remaining = BUFF_SIZE_IN - (24 + (BUFF_SIZE_IN & 3))
+                                - prev_fill_level - packet_bytes(currentPktSamples);
+                nextPktSamples = (remaining % packet_bytes(5)) ? 7 : (remaining ? 5 : 7);
             }
             else if (TEST_SAMPLE_RATE_HZ == 16000 && iter == 0)
             {
