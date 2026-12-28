@@ -35,6 +35,8 @@ UNRELEASED
     examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
   * FIXED:     The first USB OUT packet could be discarded when playback restarted.
+  * FIXED:     Samples of a stopped playback stream could play when capture
+    started before the next playback stream.
   * FIXED:     dsdMode is not reset after switching playback from Native DSD back to PCM
   * FIXED:     AudioHub stays in the previous DSD mode when the host changes
     directly between PCM and native DSD playback alternate settings
