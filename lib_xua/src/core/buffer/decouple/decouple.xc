@@ -194,7 +194,6 @@ static inline void SendSamples4(chanend c_mix_out)
     }
 }
 
-
 #pragma select handler
 #pragma unsafe arrays
 void handle_audio_request(chanend c_mix_out)
@@ -205,6 +204,7 @@ void handle_audio_request(chanend c_mix_out)
 #endif
 
     /* Input word that triggered interrupt and handshake back */
+#pragma xta endpoint "xua_decouple_request"
     unsigned underflowSample = inuint(c_mix_out);
 
     // OUT
