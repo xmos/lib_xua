@@ -33,6 +33,8 @@ UNRELEASED
     of words (possible with two-byte and three-byte subslots).
   * FIXED:     Packed 24-bit USB audio IN packets with an odd number of samples
     could contain stale data in the last sample.
+  * FIXED:     USB audio capture sent incorrect data in an input format with a
+    subslot size that the first input format does not have.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
   * FIXED:     Restarting USB audio playback could lose the first packet, or
     play samples from the previous stream when capture started first.
