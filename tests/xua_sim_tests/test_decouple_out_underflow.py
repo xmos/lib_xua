@@ -44,7 +44,7 @@ def do_test(test_file, options, capfd, test_seed, sample_rate):
 
 # TODO parameterise with:
 # - usb bus speed
-@pytest.mark.parametrize("sample_rate", [48000, 96000, 192000])
+@pytest.mark.parametrize("sample_rate", [48000, 96000, 192000, "48000_low_power", "48000_dsd", "48000_dsd_low_power"])
 def test_decouple_out_underflow(test_file, options, capfd, test_seed, sample_rate):
     result = do_test(test_file, options, capfd, test_seed, sample_rate)
 

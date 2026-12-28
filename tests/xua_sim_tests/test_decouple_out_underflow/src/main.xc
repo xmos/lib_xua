@@ -31,6 +31,10 @@
 /* From xua_audiohub.xc */
 extern unsigned samplesOut[NUM_USB_CHAN_OUT];
 extern unsigned samplesIn[2][NUM_USB_CHAN_IN];
+#if (DSD_CHANS_DAC > 0)
+#include "dsd_support.h"
+extern unsigned dsdMode;
+#endif
 #include "xua_audiohub_st.h"
 
 #if NUM_USB_CHAN_IN != 2 || NUM_USB_CHAN_OUT != 2
@@ -99,14 +103,34 @@ static void checkAudio(chanend c_stim_au, CheckType_t type, int expected)
     chkct(c_stim_au, XS1_CT_END);
 }
 
-/* Start or stop one stream. The audio hub gets a command only when the first
- * stream starts or the last stream stops. */
+/* With XUA_LOW_POWER_NON_STREAMING the audio hub gets a command when the
+ * first stream starts and when the last stream stops. Without it, the audio
+ * hub continues: a stream that does not change the playback format causes
+ * no command. */
+#define AUDIO_START   (XUA_LOW_POWER_NON_STREAMING ? XUA_AUD_SET_AUDIO_START : XUA_AUDCTL_NO_COMMAND)
+#define AUDIO_STOP    (XUA_LOW_POWER_NON_STREAMING ? XUA_AUD_SET_AUDIO_STOP : XUA_AUDCTL_NO_COMMAND)
+
+/* The word that the audio hub gets while no playback stream is active. In a
+ * build with DSD it is PCM silence, which ends DoP in the audio hub. During
+ * a playback stream, and in native DSD, it is the underflow word. */
+#define STOPPED_WORD  ((DSD_CHANS_DAC > 0) ? 0 : UNDERFLOW_WORD)
+
+/* The sample resolution of the next playback stream. The audio hub starts
+ * with that of the first playback format. */
+static int playbackSampRes = STREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS;
+/* The data format of the next playback stream. */
+static int playbackDataFormat = UAC_FORMAT_TYPEI_PCM;
+/* The DSD mode and the sample resolution of the last start command that the audio hub got. */
+int g_audioHubDsdMode = -1;
+int g_audioHubSampRes = 0;
+
+/* Start or stop one stream, and check the command that the audio hub gets. */
 static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int audioCommand)
 {
     SET_SHARED_GLOBAL(g_formatChange_NumChans, numChans);
     SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
-    SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * SUBSLOT_SIZE_BYTES);
-    SET_SHARED_GLOBAL(g_formatChange_DataFormat, UAC_FORMAT_TYPEI_PCM);
+    SET_SHARED_GLOBAL(g_formatChange_SampRes, playbackSampRes);
+    SET_SHARED_GLOBAL(g_formatChange_DataFormat, playbackDataFormat);
     SET_SHARED_GLOBAL(g_streamChangeOngoing, cmd);
     SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
     /* Decouple disables the sample interrupt before it consumes the command. */
@@ -117,10 +141,22 @@ static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChan
     chkct(c_aud_ctl, XS1_CT_END);
 }
 
+#if (DSD_CHANS_DAC > 0)
+/* Start one stream. It must restart the audio hub in the given DSD mode. */
+static void startStreamInMode(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int expectedMode)
+{
+    int mode;
+    SET_SHARED_GLOBAL(g_audioHubDsdMode, -1);
+    setStream(c_stim_au, c_aud_ctl, cmd, numChans, XUA_AUD_SET_AUDIO_START);
+    GET_SHARED_GLOBAL(mode, g_audioHubDsdMode);
+    assert(mode == expectedMode);
+}
+#endif
+
 static void playback(chanend c_stim_au, chanend c_aud_ctl, int start)
 {
     setStream(c_stim_au, c_aud_ctl, start ? XUA_AUDCTL_SET_STREAM_OUTPUT_START : XUA_AUDCTL_SET_STREAM_OUTPUT_STOP,
-              NUM_USB_CHAN_OUT, start ? XUA_AUD_SET_AUDIO_START : XUA_AUD_SET_AUDIO_STOP);
+              NUM_USB_CHAN_OUT, start ? AUDIO_START : AUDIO_STOP);
 }
 
 #define STIM_AUDIO_DELAY (3000)
@@ -227,7 +263,7 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         cmd = XUA_AUDCTL_SET_STREAM_OUTPUT_START;
         SET_SHARED_GLOBAL(g_formatChange_NumChans, NUM_USB_CHAN_OUT);
         SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
-        SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * SUBSLOT_SIZE_BYTES);
+        SET_SHARED_GLOBAL(g_formatChange_SampRes, STREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS);
         SET_SHARED_GLOBAL(g_formatChange_DataFormat, UAC_FORMAT_TYPEI_PCM);
         SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
 
@@ -251,13 +287,13 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         checkAudio(c_stim_au, CHECK_RAMP, firstSample);
     }
 
-    /* Playback stops last, with a part of a packet in the FIFO, thus the audio
-     * hub stops and cannot play these samples. Capture then starts the audio
-     * hub again. It must get no sample of the stopped playback stream. */
+    /* Playback stops last, with a part of a packet in the FIFO. Decouple
+     * discards these samples. Capture then starts. The audio hub must get no
+     * sample of the stopped playback stream. */
     playback(c_stim_au, c_aud_ctl, 0);
-    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, XUA_AUD_SET_AUDIO_START);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, AUDIO_START);
     for (int i = 0; i < 2 * PACKET_SAMPLES_PER_CHAN; ++i)
-        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+        checkAudio(c_stim_au, CHECK_STATIC, STOPPED_WORD);
 
     /* Playback starts while capture is active. It begins with its own first sample. */
     setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
@@ -307,12 +343,13 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         chkct(c_aud_ctl, XS1_CT_END);
         while (cmd != XUA_AUDCTL_NO_COMMAND)
             GET_SHARED_GLOBAL(cmd, g_streamChange_flag);
-        checkAudio(c_stim_au, CHECK_COMMAND, XUA_AUD_SET_AUDIO_STOP);
+        if (AUDIO_STOP != XUA_AUDCTL_NO_COMMAND)
+            checkAudio(c_stim_au, CHECK_COMMAND, AUDIO_STOP);
         chkct(c_aud_ctl, XS1_CT_END);
     }
-    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, XUA_AUD_SET_AUDIO_START);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, AUDIO_START);
     for (int i = 0; i < 2 * PACKET_SAMPLES_PER_CHAN; ++i)
-        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+        checkAudio(c_stim_au, CHECK_STATIC, STOPPED_WORD);
 
     /* The next playback stream arms the endpoint again and starts with its own first sample. */
     setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
@@ -329,6 +366,52 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
         checkAudio(c_stim_au, CHECK_RAMP, firstSample);
     }
+
+    /* A playback stream with a different sample resolution starts while
+     * capture is active. The audio hub must restart with that resolution,
+     * also without XUA_LOW_POWER_NON_STREAMING. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_STOP, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    playbackSampRes = 16;
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUD_SET_AUDIO_START);
+    {
+        int sampRes;
+        GET_SHARED_GLOBAL(sampRes, g_audioHubSampRes);
+        assert(sampRes == 16);
+    }
+    /* The same resolution again causes no command. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_STOP, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    for (int i = 0; i < 2 * PACKET_SAMPLES_PER_CHAN; ++i)
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+
+#if (DSD_CHANS_DAC > 0)
+    /* A native DSD playback stream restarts the audio hub in that mode. The
+     * same format again causes no command. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_STOP, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    playbackDataFormat = UAC_FORMAT_TYPEI_RAW_DATA;
+    startStreamInMode(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, DSD_MODE_NATIVE);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_STOP, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+
+    /* The native DSD playback stream stops. The audio hub stays in native
+     * DSD and continues to get its underflow word, which is DSD silence. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_STOP, NUM_USB_CHAN_OUT, XUA_AUDCTL_NO_COMMAND);
+    checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+
+    /* Both streams stop. A capture stream that then starts alone must get
+     * PCM, not the DSD mode of the playback stream that stopped. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_STOP, NUM_USB_CHAN_IN, AUDIO_STOP);
+    startStreamInMode(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, DSD_MODE_OFF);
+    checkAudio(c_stim_au, CHECK_STATIC, STOPPED_WORD);
+
+    /* The audio hub is now in PCM. A capture stream that starts alone again
+     * does not restart it. */
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_STOP, NUM_USB_CHAN_IN, AUDIO_STOP);
+    setStream(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_INPUT_START, NUM_USB_CHAN_IN, AUDIO_START);
+
+    /* The next native DSD playback stream selects its mode again. */
+    startStreamInMode(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, NUM_USB_CHAN_OUT, DSD_MODE_NATIVE);
+#endif
 
     c_stim_au <: -1;
     printstr("PASS\n");
@@ -359,8 +442,8 @@ int Fake_XUA_AudioHub(chanend c_aud, chanend c_stim)
             assert(command == checkData);
             if (command == XUA_AUD_SET_AUDIO_START)
             {
-                inuint(c_aud); /* DSD mode */
-                inuint(c_aud); /* Sample resolution */
+                SET_SHARED_GLOBAL(g_audioHubDsdMode, inuint(c_aud));
+                SET_SHARED_GLOBAL(g_audioHubSampRes, inuint(c_aud));
             }
             else if (command == XUA_AUDCTL_SET_SAMPLE_FREQ)
             {
