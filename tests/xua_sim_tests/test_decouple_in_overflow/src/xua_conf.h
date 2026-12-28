@@ -4,7 +4,9 @@
 #define _XUA_CONF_H_
 
 #define NUM_USB_CHAN_OUT        (0)
+#ifndef NUM_USB_CHAN_IN
 #define NUM_USB_CHAN_IN         (2)
+#endif
 #define I2S_CHANS_DAC           (0)
 #define I2S_CHANS_ADC           (2)
 
@@ -18,8 +20,12 @@
 
 #define XUA_AUDIO_IO_TILE_NUM           (0)
 
+#if HS_STREAM_FORMAT_INPUT_1_SUBSLOT_BYTES == 3
+#define HS_STREAM_FORMAT_INPUT_1_RESOLUTION_BITS 24
+#else
 /* Required so that full 32bit result of volume control is used - otherwise breaks our test ramps */
 #define HS_STREAM_FORMAT_INPUT_1_RESOLUTION_BITS 32
+#endif
 
 #ifndef MCLK_441
 #define MCLK_441                (512 * 44100)
