@@ -624,6 +624,7 @@ void XUA_Buffer_Ep(
                 {
                     unsigned usb_speed;
                     GET_SHARED_GLOBAL(usb_speed, g_curUsbSpeed);
+                    sofCount++;
 
                     uint64_t full_result = feedback_ticks(u_tmp, lastClock, sampleFreq,
                                                           usb_speed == XUD_SPEED_HS, XUA_FB_USE_REF_CLOCK);
@@ -671,7 +672,6 @@ void XUA_Buffer_Ep(
                         }
                         clockcounter = 0;
                     }
-                    sofCount++;
                 }
 #endif
             break;

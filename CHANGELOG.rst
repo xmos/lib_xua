@@ -18,6 +18,10 @@ UNRELEASED
     ``IN_VOLUME_IN_MIXER`` -> ``XUA_IN_VOLUME_IN_MIXER``, and
     ``IN_VOLUME_AFTER_MIX`` -> ``XUA_IN_VOLUME_AFTER_MIX``. The old names
     are still accepted for compatibility.
+  * FIXED:     Asynchronous feedback counting 129 SOFs instead of 128 on the
+    first window after startup or sample-rate change (#616).
+  * FIXED:     USB audio IN FIFO overflow recovery now keeps exactly the two
+    newest complete packets without scanning the FIFO.
   * FIXED:     Corrected USB Audio configuration, endpoint and tile placement
     examples, and clarified DFU configuration when using lib_dfu.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
