@@ -7,6 +7,7 @@ static inline void StartSampleTransfer(chanend ?c_aud, const unsigned underflowW
 {
     if(XUA_USB_EN)
     {
+#pragma xta endpoint "xua_audio_request"
         outuint(c_aud, underflowWord);
     }
 }
@@ -19,6 +20,7 @@ static inline void CompleteSampleTransferUsbChans(chanend ?c_aud, const int read
     /* Check for sample freq change (or other command) or new samples from mixer*/
     if(testct(c_aud))
     {
+#pragma xta endpoint "xua_audio_command"
         command = inct(c_aud);
 #ifndef CODEC_MASTER
         if(dsdMode == DSD_MODE_OFF)
@@ -49,10 +51,12 @@ static inline void CompleteSampleTransferUsbChans(chanend ?c_aud, const int read
 #pragma loop unroll
         for(int i = 0; i < NUM_USB_CHAN_OUT; i++)
         {
+#pragma xta endpoint "xua_audio_playback"
             int tmp = inuint(c_aud);
             samplesOut[i] = tmp;
         }
 #else
+#pragma xta endpoint "xua_audio_dummy"
         inuint(c_aud);
 #endif
         /* Run user code */
@@ -62,6 +66,7 @@ static inline void CompleteSampleTransferUsbChans(chanend ?c_aud, const int read
 #pragma loop unroll
         for(int i = 0; i < NUM_USB_CHAN_IN; i++)
         {
+#pragma xta endpoint "xua_audio_capture"
             outuint(c_aud, samplesIn[readBuffNo][i]);
         }
 #endif

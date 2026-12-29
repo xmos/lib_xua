@@ -542,6 +542,7 @@ void XUA_Buffer_Ep(
                                                 /* (previously used 63 instead of 127) */
 
             /* SOF notification from XUD_Manager() */
+#pragma xta endpoint "xua_epbuf_sof_in"
             case inuint_byref(c_sof, u_tmp):
 #if (XUA_SYNCMODE == XUA_SYNCMODE_SYNC)
                 unsigned usbSpeed;
