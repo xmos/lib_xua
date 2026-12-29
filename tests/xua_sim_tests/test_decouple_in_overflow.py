@@ -6,16 +6,9 @@ from Pyxsim import testers
 from pathlib import Path
 
 
-@pytest.fixture()
-def test_file(request):
-    return str(request.node.fspath)
-
-
-def do_test(test_file, options, capfd, test_seed, sample_rate):
+def do_test(options, capfd, config, tester):
     testname = Path(__file__).stem
-    binary = Path(__file__).parent / testname / "bin" / f"{sample_rate}" / f"{testname}_{sample_rate}.xe"
-
-    tester = testers.ComparisonTester(open(f"{testname}.expect"), regexp=True)
+    binary = Path(__file__).parent / testname / "bin" / str(config) / f"{testname}_{config}.xe"
 
     max_cycles = 15000000
 
@@ -24,11 +17,7 @@ def do_test(test_file, options, capfd, test_seed, sample_rate):
         str(max_cycles),
     ]
 
-    seed_hdr = Path(__file__).parent / testname / "src" / "test_seed.h"
-    with open(seed_hdr, "w") as f:
-        f.write(f"#define TEST_SEED ({test_seed})")
-
-    result = Pyxsim.run_on_simulator(
+    return Pyxsim.run_on_simulator(
         binary,
         cmake=True,
         tester=tester,
@@ -36,16 +25,32 @@ def do_test(test_file, options, capfd, test_seed, sample_rate):
         capfd=capfd,
         instTracing=options.enabletracing,
         vcdTracing=options.enablevcdtracing,
-        clean_before_build=False
-        )
-
-    return result
+        clean_before_build=False,
+    )
 
 
 # TODO parameterise with:
 # - usb bus speed
 @pytest.mark.parametrize("sample_rate", [16000, 44100, 48000, 96000, 192000, "packed", "packed_second_format"])
-def test_decouple_in_overflow(test_file, options, capfd, test_seed, sample_rate):
-    result = do_test(test_file, options, capfd, test_seed, sample_rate)
+def test_decouple_in_overflow(options, capfd, test_seed, sample_rate):
+    source = Path(__file__)
+    seed_hdr = source.with_suffix("") / "src" / "test_seed.h"
+    seed_hdr.write_text(f"#define TEST_SEED ({test_seed})")
+    with source.with_suffix(".expect").open() as expected:
+        assert do_test(options, capfd, sample_rate, testers.ComparisonTester(expected, regexp=True))
 
-    assert result
+
+class PrematureRearm(AssertionError):
+    """Decouple gave XUD another packet before processing the completion."""
+
+
+@pytest.mark.parametrize("config", ["192000", "packed"])
+@pytest.mark.parametrize("scenario", ["armed", "pending"])
+@pytest.mark.xfail(strict=True, raises=PrematureRearm, reason="USB IN FIFO overflow can rearm XUD too early")
+def test_decouple_in_outstanding_packet(options, capfd, config, scenario):
+    assert do_test(options, capfd, f"{config}_{scenario}", None)
+    output = capfd.readouterr().out.strip()
+    failure = {"armed": "Replaced the armed packet", "pending": "Rearmed before completion"}
+    if output == failure[scenario]:
+        raise PrematureRearm(output)
+    assert output.splitlines() == ["End test", "PASS"]

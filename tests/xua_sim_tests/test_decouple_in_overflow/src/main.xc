@@ -1,9 +1,7 @@
 // Copyright 2025-2027 XMOS LIMITED.
 // This Software is subject to the terms of the XMOS Public Licence: Version 1.
 
-/* This is a simple test that checks that the in stream exits and re-enters underflow as expected.
- *  Currently operates at 'high-speed' sized packets only
- */
+/* Check USB IN FIFO overflow and recovery with high-speed packets. */
 
 #include <platform.h>
 #include <stdlib.h>
@@ -21,9 +19,11 @@
 
 #include "random.h"
 
+#if !defined(TEST_ARMED) && !defined(TEST_PENDING)
 #include "test_seed.h"
 #ifndef TEST_SEED
 #error TEST_SEED not defined
+#endif
 #endif
 
 /* From xua_audiohub.xc */
@@ -56,6 +56,8 @@ extern xc_ptr aud_to_host_fifo_end;
 #define CMD_GEN_RAMP                   (4)
 #define CMD_DIE                        (5)
 #define CMD_CHANGE_RATE                (6)
+#define CMD_SEND_NO_COMPLETION         (7)
+#define CMD_COMPLETION                 (8)
 
 #define RAMP_START_VALUE               (100)
 
@@ -124,14 +126,101 @@ static inline void Trigger_EP_Buffer_ramp_start_offset(chanend c, unsigned cmd, 
 /* Buffering uses this to size packets */
 extern unsigned g_speed;
 
+#if defined(TEST_ARMED) || defined(TEST_PENDING)
+/* Count the packets written until the interrupt handler discards data. */
+static int overflow(chanend c_stim_au, int frames)
+{
+    int before, after;
+    int packets = 0;
+    do
+    {
+        GET_SHARED_GLOBAL(before, g_aud_to_host_fill_level);
+        Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, frames);
+        packets++;
+        GET_SHARED_GLOBAL(after, g_aud_to_host_fill_level);
+    } while (after >= before);
+    return packets;
+}
+#endif
+
+#if defined(TEST_ARMED)
+/* Leave the first data packet with XUD. The producer must not replace it
+ * or overwrite its samples, even when it fills the free space again. */
+static void check_armed_packet(chanend c_stim_ep, chanend c_stim_au,
+                               int firstSample, int firstFrames, int frames)
+{
+    Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, firstFrames + frames);
+    Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
+    unsigned armed;
+    unsafe
+    {
+        assert(*gp_inEpReady && *gp_inEpLength == firstFrames * NUM_USB_CHAN_IN * SUBSLOT_SIZE_BYTES);
+        armed = (unsigned) gp_pktBuffer;
+    }
+
+    int packets = 0;
+    for (int i = 0; i < 2; i++)
+    {
+        packets += overflow(c_stim_au, frames);
+        unsafe
+        {
+            assert(*gp_inEpReady);
+            if ((unsigned) gp_pktBuffer != armed)
+            {
+                printstrln("Replaced the armed packet");
+                exit(1);
+            }
+        }
+    }
+    Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, frames);
+    unsafe
+    {
+        assert(*gp_inEpReady && (unsigned) gp_pktBuffer == armed);
+        assert(*gp_inEpLength == firstFrames * NUM_USB_CHAN_IN * SUBSLOT_SIZE_BYTES);
+    }
+
+    /* The armed packet, the third retained packet and the new packet. */
+    Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET, firstSample);
+    Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET,
+                                        firstSample + (firstFrames + frames) * NUM_USB_CHAN_IN);
+    Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET,
+                                        firstSample + (firstFrames + (packets + 1) * frames) * NUM_USB_CHAN_IN);
+}
+#elif defined(TEST_PENDING)
+/* XUD has sent the packet but decouple has not received its completion.
+ * A replacement here would be removed by the wrong completion. */
+static void check_pending_completion(chanend c_stim_ep, chanend c_stim_au, int frames)
+{
+    Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, 2 * frames);
+    Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
+    unsafe
+    {
+        assert(*gp_inEpReady && *gp_inEpLength == frames * NUM_USB_CHAN_IN * SUBSLOT_SIZE_BYTES);
+    }
+    Trigger_EP_Buffer(c_stim_ep, CMD_SEND_NO_COMPLETION);
+    unsafe
+    {
+        assert(!*gp_inEpReady);
+    }
+    overflow(c_stim_au, frames);
+    unsafe
+    {
+        if (*gp_inEpReady)
+        {
+            printstrln("Rearmed before completion");
+            exit(1);
+        }
+    }
+    Trigger_EP_Buffer(c_stim_ep, CMD_COMPLETION);
+    Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
+    Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
+}
+#endif
+
 int stim(chanend c_stim_ep, chanend c_stim_au)
 {
     int pktSamplesPerChan = PACKET_SAMPLES_PER_CHAN;
-    int total_samples_written_per_channel = 0;
-    int currentPktSamples = pktSamplesPerChan;
-    int prev_fill_level = 0;
-    int nextPktSamples;
-    unsigned rdptr, wrptr, start, end;
+    unsigned aud_to_host_buf_fill_level;
     timer t;
     unsigned time;
     t :> time;
@@ -139,10 +228,20 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
     /* We need to set feedback value such that decouple appropriately sized packets */
     g_speed = (pktSamplesPerChan << 16);
 
-    random_generator_t rg = random_create_generator_from_seed(TEST_SEED);
-
     time += 3000; // Large delay to give all the threads time to start
     t when timerafter(time) :> time;
+
+#if defined(TEST_ARMED)
+    check_armed_packet(c_stim_ep, c_stim_au, RAMP_START_VALUE, pktSamplesPerChan, pktSamplesPerChan);
+#elif defined(TEST_PENDING)
+    check_pending_completion(c_stim_ep, c_stim_au, pktSamplesPerChan);
+#else
+    random_generator_t rg = random_create_generator_from_seed(TEST_SEED);
+    int total_samples_written_per_channel = 0;
+    int currentPktSamples = pktSamplesPerChan;
+    int prev_fill_level = 0;
+    int nextPktSamples;
+    unsigned rdptr, wrptr, start, end;
 
     GET_SHARED_GLOBAL(start, aud_to_host_fifo_start);
     GET_SHARED_GLOBAL(end, aud_to_host_fifo_end);
@@ -150,8 +249,6 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
     GET_SHARED_GLOBAL(wrptr, g_aud_to_host_wrptr);
 
     debug_printf("Buffer start: %u, end: %u, rdptr: %u, wrptr: %u\n", start, end, rdptr, wrptr);
-
-    unsigned aud_to_host_buf_fill_level;
 
     for(int iter=0; iter<3; iter++)
     {
@@ -308,6 +405,7 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
             + (total_samples_written_per_channel - 2 * pktSamplesPerChan) * NUM_USB_CHAN_IN;
     Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET, retainedStart);
     Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
+#endif
     Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
     GET_SHARED_GLOBAL(aud_to_host_buf_fill_level, g_aud_to_host_fill_level);
     assert(aud_to_host_buf_fill_level == 0);
@@ -430,8 +528,16 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
             c_stim :> ramp; // overwrite the point we want to start checking from
         }
 
-        if(cmd == CMD_DIE)
+        if (cmd == CMD_DIE)
+        {
             return 0;
+        }
+
+        if (cmd == CMD_COMPLETION)
+        {
+            SET_SHARED_GLOBAL(g_aud_to_host_flag, 1);
+            continue;
+        }
 
         if (cmd == CMD_CHANGE_RATE)
         {
@@ -457,12 +563,13 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
             length = *gp_inEpLength;
         }
 
+        assert(cmd == CMD_CHECK_RAMP || cmd == CMD_CHECK_RAMP_START_OFFSET || cmd == CMD_CHECK_UNDERFLOW
+               || cmd == CMD_SEND_NO_COMPLETION);
         unsafe
         {
 #if SUBSLOT_SIZE_BYTES == 3
             volatile unsigned char * unsafe bytes = (volatile unsigned char * unsafe) gp_pktBuffer;
             assert(length > 0 && length % 3 == 0);
-            assert(cmd == CMD_CHECK_RAMP || cmd == CMD_CHECK_RAMP_START_OFFSET || cmd == CMD_CHECK_UNDERFLOW);
             for(int i = 0; i < length; i += 3)
             {
                 unsigned expected = cmd == CMD_CHECK_UNDERFLOW ? 0 : ramp_sample(ramp++);
@@ -475,9 +582,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
             {
                 int checkValue = 0;
 
-                assert(((cmd == CMD_CHECK_RAMP) || (cmd == CMD_CHECK_UNDERFLOW) || (cmd == CMD_CHECK_RAMP_START_OFFSET)) && msg("Bad command"));
-
-                if((cmd == CMD_CHECK_RAMP) || (cmd == CMD_CHECK_RAMP_START_OFFSET))
+                if (cmd != CMD_CHECK_UNDERFLOW)
                 {
                     checkValue = ramp;
                 }
@@ -488,9 +593,14 @@ int Fake_XUA_Buffer_Ep(chanend c_stim, chanend c_aud_ctl)
                 }
                 assert(*(gp_pktBuffer+i) == checkValue && msg("Bad value in buffer"));
 
-                ramp += ((cmd == CMD_CHECK_RAMP) || (cmd == CMD_CHECK_RAMP_START_OFFSET));
+                ramp += (cmd != CMD_CHECK_UNDERFLOW);
             }
 #endif
+        }
+
+        if (cmd == CMD_SEND_NO_COMPLETION)
+        {
+            continue;
         }
 
         /* Wait some time emulating delay before sending packet */
