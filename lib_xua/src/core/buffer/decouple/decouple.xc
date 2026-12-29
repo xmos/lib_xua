@@ -104,16 +104,19 @@ xc_ptr aud_to_host_fifo_start;
 xc_ptr aud_to_host_fifo_end;
 xc_ptr g_aud_to_host_wrptr;
 xc_ptr g_aud_to_host_dptr;
+/* The read pointer selects the next packet to arm. The fill level also
+ * includes the packet held by XUD until decouple gets its completion. */
 xc_ptr g_aud_to_host_rdptr;
+int g_aud_to_host_armed_bytes = 0; /* Zero when XUD has the silence buffer. */
 xc_ptr g_aud_to_host_older_pkt; /* The older of the two newest complete packets */
 int g_aud_to_host_fill_level;
+int g_aud_to_host_overflow = 0;  /* The FIFO discarded packets while XUD had the head packet */
 
 int aud_data_remaining_to_device = 0;
 
 /* Audio over/under flow flags */
 unsigned outUnderflow = 1;
 unsigned outOverflow = 0;
-unsigned inUnderflow = 1;
 
 int aud_req_in_count = 0;
 int aud_req_out_count = 0;
@@ -135,6 +138,22 @@ unsigned g_any_stream_active_current = 0;
  * tool (XTA). Use this where the compiler does not keep "#pragma xta endpoint":
  * in a function that is inlined into a second inlined function. */
 #define XTA_ENDPOINT(name) asm(".xtaendpoint \"" name "\",\"\",\"" __FILE__ "\"," STRINGIFY(__LINE__))
+
+#if (NUM_USB_CHAN_IN > 0)
+/* The FIFO stores a length word and a word-aligned payload. */
+static inline int InPacketBytes(xc_ptr packet)
+{
+    int length;
+    read_via_xc_ptr(length, packet);
+    return ((length + 3) & ~3) + 4;
+}
+
+static inline xc_ptr NextInPacket(xc_ptr packet, int bytes)
+{
+    packet += bytes;
+    return packet >= aud_to_host_fifo_end ? aud_to_host_fifo_start : packet;
+}
+#endif
 
 static inline void _send_sample_4(chanend c_mix_out, int ch)
 {
@@ -568,9 +587,6 @@ __builtin_unreachable();
                 wrPtr = aud_to_host_fifo_start;
             }
 
-            SET_SHARED_GLOBAL(g_aud_to_host_wrptr, wrPtr);
-            SET_SHARED_GLOBAL(g_aud_to_host_dptr, wrPtr + 4);
-
             /* Now calculate new packet length...
              * First get feedback val (ideally this would be syncronised)
              * Note, if customer hasn't applied a valid MCLK this could go to 0
@@ -594,32 +610,41 @@ __builtin_unreachable();
              * The FIFO holds each packet rounded up to a whole word. */
             int spaceRequired = ((XUA_MAX(totalSampsToWrite, 1) * g_numUsbChan_In * g_curSubSlot_In + 3) & ~0x3) + 4;
 
+            xc_ptr olderPacket = previousPacket;
+            previousPacket = packetStart;
+
             if (spaceRequired > BUFF_SIZE_IN - fillLevel)
             {
-                /* Keep the two newest complete packets. The FIFO cannot overflow
-                 * on the first packet after a reset, so previousPacket is valid.
-                 * Count both length words and padded payloads, even across wrap. */
-                int previousSize;
-                assert(previousPacket >= aud_to_host_fifo_start && previousPacket < aud_to_host_fifo_end);
-                read_via_xc_ptr(previousSize, previousPacket);
-
-                /* XUD still holds the old head, which the next packet will
-                 * overwrite. Point it at the new head. Its completion then
-                 * pops that packet from the FIFO as normal. */
-                if (!inUnderflow)
+                int armedBytes;
+                GET_SHARED_GLOBAL(armedBytes, g_aud_to_host_armed_bytes);
+                if (!armedBytes)
                 {
-                    XUD_SetReady_InPtr(aud_to_host_usb_ep, previousPacket + 4, previousSize);
+                    /* XUD has silence. Keep the two newest packets. */
+                    assert(olderPacket >= aud_to_host_fifo_start && olderPacket < aud_to_host_fifo_end);
+                    int previousSize = InPacketBytes(olderPacket);
+                    assert(previousSize >= 4 && fillLevel >= previousSize + 4 + datasize);
+                    fillLevel = previousSize + 4 + datasize;
+                    SET_SHARED_GLOBAL(g_aud_to_host_rdptr, olderPacket);
                 }
-
-                previousSize = (previousSize + 3) & ~0x3;
-                assert(previousSize >= 0);
-                assert(fillLevel >= 4 + previousSize + 4 + datasize);
-                fillLevel = 4 + previousSize + 4 + datasize;
-                SET_SHARED_GLOBAL(g_aud_to_host_rdptr, previousPacket);
+                else
+                {
+                    /* XUD can still read the head, or its completion can be
+                     * pending. The five-packet FIFO has at least two complete
+                     * packets after the head at overflow. Keep these three. */
+                    GET_SHARED_GLOBAL(olderPacket, g_aud_to_host_rdptr);
+                    int olderBytes = InPacketBytes(olderPacket);
+                    previousPacket = NextInPacket(olderPacket, olderBytes);
+                    int newerBytes = InPacketBytes(previousPacket);
+                    wrPtr = NextInPacket(previousPacket, newerBytes);
+                    fillLevel = armedBytes + olderBytes + newerBytes;
+                    assert(spaceRequired <= BUFF_SIZE_IN - fillLevel);
+                    SET_SHARED_GLOBAL(g_aud_to_host_overflow, 1);
+                }
             }
 
-            SET_SHARED_GLOBAL(g_aud_to_host_older_pkt, previousPacket);
-            previousPacket = packetStart;
+            SET_SHARED_GLOBAL(g_aud_to_host_wrptr, wrPtr);
+            SET_SHARED_GLOBAL(g_aud_to_host_dptr, wrPtr + 4);
+            SET_SHARED_GLOBAL(g_aud_to_host_older_pkt, olderPacket);
             SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
             sampsToWrite = totalSampsToWrite;
         }
@@ -661,6 +686,19 @@ __builtin_unreachable();
 }
 
 #if (NUM_USB_CHAN_IN > 0)
+/* Call with interrupts disabled and at least two complete packets. */
+static inline int KeepTwoNewestInPackets(int fillLevel)
+{
+    xc_ptr olderPacket;
+    GET_SHARED_GLOBAL(olderPacket, g_aud_to_host_older_pkt);
+    assert(olderPacket >= aud_to_host_fifo_start && olderPacket < aud_to_host_fifo_end);
+    int olderSize = InPacketBytes(olderPacket);
+    int size = olderSize + InPacketBytes(NextInPacket(olderPacket, olderSize));
+    assert(fillLevel >= size);
+    SET_SHARED_GLOBAL(g_aud_to_host_rdptr, olderPacket);
+    return size;
+}
+
 /* Mark Endpoint (IN) ready with an appropriately sized zero buffer */
 /* TODO We should properly size zeros packet rather than using "mid" */
 static inline void SetupZerosSendBuffer(XUD_ep aud_to_host_usb_ep, unsigned sampFreq, unsigned slotSize,
@@ -757,13 +795,14 @@ void XUA_Buffer_Decouple(chanend c_mix_out
 
     t = array_to_xc_ptr(audioBuffIn);
 
-    int aud_to_host_buffer;
     aud_to_host_fifo_start = t;
     aud_to_host_fifo_end = aud_to_host_fifo_start + BUFF_SIZE_IN;
     SET_SHARED_GLOBAL(g_aud_to_host_wrptr, aud_to_host_fifo_start);
     SET_SHARED_GLOBAL(g_aud_to_host_rdptr, aud_to_host_fifo_start);
     SET_SHARED_GLOBAL(g_aud_to_host_dptr, aud_to_host_fifo_start + 4);
     SET_SHARED_GLOBAL(g_aud_to_host_fill_level, 0);
+    SET_SHARED_GLOBAL(g_aud_to_host_armed_bytes, 0);
+    SET_SHARED_GLOBAL(g_aud_to_host_overflow, 0);
 
     /* Setup pointer to In stream 0 buffer. Note, length will be innited to 0
      * However, this should be over-written on first stream start (assuming host
@@ -861,14 +900,12 @@ void XUA_Buffer_Decouple(chanend c_mix_out
 
                 if(sampFreq != AUDIO_STOP_FOR_DFU)
                 {
-                    inUnderflow = 1;
+                    SET_SHARED_GLOBAL(g_aud_to_host_armed_bytes, 0);
                     SET_SHARED_GLOBAL(g_aud_to_host_rdptr, aud_to_host_fifo_start);
                     SET_SHARED_GLOBAL(g_aud_to_host_wrptr, aud_to_host_fifo_start);
                     SET_SHARED_GLOBAL(g_aud_to_host_dptr,aud_to_host_fifo_start+4);
                     SET_SHARED_GLOBAL(g_aud_to_host_fill_level, 0);
-
-                    /* Set buffer to send back to zeros buffer */
-                    aud_to_host_buffer = aud_to_host_zeros;
+                    SET_SHARED_GLOBAL(g_aud_to_host_overflow, 0);
 
 #if (NUM_USB_CHAN_IN > 0)
                     /* Update size of zeros buffer (and sampsToWrite) */
@@ -916,14 +953,12 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 GET_SHARED_GLOBAL(dataFormatIn, g_formatChange_DataFormat); /* Not currently used for input stream */
 
                 /* Reset IN buffer state */
-                inUnderflow = 1;
+                SET_SHARED_GLOBAL(g_aud_to_host_armed_bytes, 0);
                 SET_SHARED_GLOBAL(g_aud_to_host_rdptr, aud_to_host_fifo_start);
                 SET_SHARED_GLOBAL(g_aud_to_host_wrptr,aud_to_host_fifo_start);
                 SET_SHARED_GLOBAL(g_aud_to_host_dptr,aud_to_host_fifo_start+4);
                 SET_SHARED_GLOBAL(g_aud_to_host_fill_level, 0);
-
-                /* Set buffer back to zeros buffer */
-                aud_to_host_buffer = aud_to_host_zeros;
+                SET_SHARED_GLOBAL(g_aud_to_host_overflow, 0);
 
 #if (NUM_USB_CHAN_IN > 0)
                 /* Update size of zeros buffer (and sampsToWrite) */
@@ -1148,116 +1183,68 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 /* Reset flag */
                 SET_SHARED_GLOBAL(g_aud_to_host_flag, 0);
 
-                DISABLE_INTERRUPTS();
-
-                if(inUnderflow)
+                /* Only this task changes the armed packet. Calculate the
+                 * underflow limits before locking the FIFO. */
+                int armedBytes, min = 0, max = 0;
+                GET_SHARED_GLOBAL(armedBytes, g_aud_to_host_armed_bytes);
+                if (!armedBytes)
                 {
-                    int fillLevel;
-                    GET_SHARED_GLOBAL(fillLevel, g_aud_to_host_fill_level);
-                    assert(fillLevel >= 0);
-                    assert(fillLevel <= BUFF_SIZE_IN);
-
-                    /* Check if we have come out of underflow */
                     unsigned sampFreq;
                     GET_SHARED_GLOBAL(sampFreq, g_streamChange_sampFreq);
-                    int min, mid, max;
+                    int mid;
                     GetADCCounts(sampFreq, min, mid, max);
-                    const int min_pkt_size = ((min * g_curSubSlot_In * g_numUsbChan_In + 3) & ~0x3) + 4;
-                    const int max_pkt_size = ((max * g_curSubSlot_In * g_numUsbChan_In + 3) & ~0x3) + 4;
+                }
 
-                    /* More than two packets can be queued here: the first IN token of a
-                     * stream can be late, or two packets can arrive between two IN tokens.
-                     * Keep the two newest packets, as an overflow does. Otherwise the stream
-                     * stays in underflow until the FIFO overflows, and a full FIFO is lost. */
-                    if (fillLevel > (max_pkt_size*2))
-                    {
-                        int olderPacket, newerPacket, olderSize, newerSize;
-                        GET_SHARED_GLOBAL(olderPacket, g_aud_to_host_older_pkt);
-                        assert(olderPacket >= aud_to_host_fifo_start && olderPacket < aud_to_host_fifo_end);
-                        read_via_xc_ptr(olderSize, olderPacket);
-                        olderSize = ((olderSize + 3) & ~0x3) + 4;
+                DISABLE_INTERRUPTS();
 
-                        newerPacket = olderPacket + olderSize;
-                        if (newerPacket >= aud_to_host_fifo_end)
-                        {
-                            newerPacket = aud_to_host_fifo_start;
-                        }
-                        read_via_xc_ptr(newerSize, newerPacket);
-                        newerSize = ((newerSize + 3) & ~0x3) + 4;
+                int fillLevel, overflow;
+                GET_SHARED_GLOBAL(fillLevel, g_aud_to_host_fill_level);
+                GET_SHARED_GLOBAL(overflow, g_aud_to_host_overflow);
+                assert(fillLevel >= armedBytes);
+                assert(fillLevel <= BUFF_SIZE_IN);
+                fillLevel -= armedBytes;
 
-                        assert(fillLevel >= olderSize + newerSize);
-                        fillLevel = olderSize + newerSize;
-                        SET_SHARED_GLOBAL(g_aud_to_host_rdptr, olderPacket);
-                        SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
-                    }
+                /* After silence, wait for two packets. Otherwise any complete
+                 * packet is sufficient, including a zero-length packet. */
+                int low = 4, high = BUFF_SIZE_IN;
+                if (!armedBytes)
+                {
+                    int frameBytes = g_curSubSlot_In * g_numUsbChan_In;
+                    low = 2 * (((min * frameBytes + 3) & ~3) + 4);
+                    high = 2 * (((max * frameBytes + 3) & ~3) + 4);
+                }
 
-                    /*
-                        Come out of underflow if there are exactly 2 packets in the buffer.
-                        This ensures that handle_audio_request() does not drop packets when writing packets into the aud_to_host buffer
-                        when aud_to_host buffer is not in underflow.
-                        For example, coming out of underflow with 3 packets in the buffer would mean handle_audio_request()
-                        drops packets if 2 pkts are received from audio hub in 1 SOF period. Coming out of underflow with 4
-                        packets would mean handle_audio_request would drop packets after writing 1 packet to the aud_to_host buffer.
-                        The upper bound allows both packets retained after an overflow to be maximum size.
-                    */
-                    if ((fillLevel >= (min_pkt_size*2)) && (fillLevel <= (max_pkt_size*2)))
-                    {
-                        int aud_to_host_rdptr;
-                        GET_SHARED_GLOBAL(aud_to_host_rdptr, g_aud_to_host_rdptr);
-                        inUnderflow = 0;
-                        aud_to_host_buffer = aud_to_host_rdptr;
-                    }
-                    else
-                    {
-                        aud_to_host_buffer = aud_to_host_zeros;
-                    }
+                /* A late first IN token or a FIFO overflow can leave a backlog.
+                 * Keep the two newest complete packets to allow for two more
+                 * arrivals before the next IN token. */
+                if (overflow || fillLevel > high)
+                {
+                    fillLevel = KeepTwoNewestInPackets(fillLevel);
+                    SET_SHARED_GLOBAL(g_aud_to_host_overflow, 0);
+                }
+                SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
+
+                xc_ptr packet;
+                GET_SHARED_GLOBAL(packet, g_aud_to_host_rdptr);
+                int len;
+                if (fillLevel >= low && fillLevel <= high)
+                {
+                    read_via_xc_ptr(len, packet);
+                    armedBytes = ((len + 3) & ~3) + 4;
+                    xc_ptr next = NextInPacket(packet, armedBytes);
+                    SET_SHARED_GLOBAL(g_aud_to_host_rdptr, next);
                 }
                 else
                 {
-                    /* Not in IN underflow state */
-                    int datalength;
-                    int aud_to_host_wrptr;
-                    int aud_to_host_rdptr;
-                    int fillLevel;
-                    GET_SHARED_GLOBAL(aud_to_host_wrptr, g_aud_to_host_wrptr);
-                    GET_SHARED_GLOBAL(aud_to_host_rdptr, g_aud_to_host_rdptr);
-                    GET_SHARED_GLOBAL(fillLevel, g_aud_to_host_fill_level);
-
-                    /* Read datalength and round to nearest word */
-                    read_via_xc_ptr(datalength, aud_to_host_rdptr);
-                    datalength = ((datalength + 3) & ~0x3) + 4;
-                    assert(datalength >= 4);
-                    assert(fillLevel >= datalength);
-
-                    aud_to_host_rdptr += datalength;
-                    fillLevel -= datalength;
-
-                    if (aud_to_host_rdptr >= aud_to_host_fifo_end)
-                    {
-                        aud_to_host_rdptr = aud_to_host_fifo_start;
-                    }
-                    SET_SHARED_GLOBAL(g_aud_to_host_rdptr, aud_to_host_rdptr);
-                    SET_SHARED_GLOBAL(g_aud_to_host_fill_level, fillLevel);
-
-                    /* Check for read pointer hitting write pointer - underflow */
-                    if (fillLevel != 0)
-                    {
-                        aud_to_host_buffer = aud_to_host_rdptr;
-                    }
-                    else
-                    {
-                        assert(aud_to_host_rdptr == aud_to_host_wrptr);
-                        inUnderflow = 1;
-                        aud_to_host_buffer = aud_to_host_zeros;
-                    }
+                    xc_ptr wrPtr;
+                    GET_SHARED_GLOBAL(wrPtr, g_aud_to_host_wrptr);
+                    assert(fillLevel || packet == wrPtr);
+                    packet = aud_to_host_zeros;
+                    read_via_xc_ptr(len, packet);
+                    armedBytes = 0;
                 }
-
-                /* Request to send packet */
-                {
-                    int len;
-                    asm volatile("ldw %0, %1[0]":"=r"(len):"r"(aud_to_host_buffer));
-                    XUD_SetReady_InPtr(aud_to_host_usb_ep, aud_to_host_buffer+4, len);
-                }
+                SET_SHARED_GLOBAL(g_aud_to_host_armed_bytes, armedBytes);
+                XUD_SetReady_InPtr(aud_to_host_usb_ep, packet + 4, len);
 
                 ENABLE_INTERRUPTS();
 

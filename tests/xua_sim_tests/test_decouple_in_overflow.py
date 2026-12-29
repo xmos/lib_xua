@@ -40,17 +40,8 @@ def test_decouple_in_overflow(options, capfd, test_seed, sample_rate):
         assert do_test(options, capfd, sample_rate, testers.ComparisonTester(expected, regexp=True))
 
 
-class PrematureRearm(AssertionError):
-    """Decouple gave XUD another packet before processing the completion."""
-
-
 @pytest.mark.parametrize("config", ["192000", "packed"])
 @pytest.mark.parametrize("scenario", ["armed", "pending"])
-@pytest.mark.xfail(strict=True, raises=PrematureRearm, reason="USB IN FIFO overflow can rearm XUD too early")
 def test_decouple_in_outstanding_packet(options, capfd, config, scenario):
-    assert do_test(options, capfd, f"{config}_{scenario}", None)
-    output = capfd.readouterr().out.strip()
-    failure = {"armed": "Replaced the armed packet", "pending": "Rearmed before completion"}
-    if output == failure[scenario]:
-        raise PrematureRearm(output)
-    assert output.splitlines() == ["End test", "PASS"]
+    tester = testers.ComparisonTester(["End test", "PASS"])
+    assert do_test(options, capfd, f"{config}_{scenario}", tester)

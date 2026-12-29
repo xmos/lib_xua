@@ -126,7 +126,6 @@ static inline void Trigger_EP_Buffer_ramp_start_offset(chanend c, unsigned cmd, 
 /* Buffering uses this to size packets */
 extern unsigned g_speed;
 
-#if defined(TEST_ARMED) || defined(TEST_PENDING)
 /* Count the packets written until the interrupt handler discards data. */
 static int overflow(chanend c_stim_au, int frames)
 {
@@ -141,9 +140,8 @@ static int overflow(chanend c_stim_au, int frames)
     } while (after >= before);
     return packets;
 }
-#endif
 
-#if defined(TEST_ARMED)
+#if !defined(TEST_PENDING)
 /* Leave the first data packet with XUD. The producer must not replace it
  * or overwrite its samples, even when it fills the free space again. */
 static void check_armed_packet(chanend c_stim_ep, chanend c_stim_au,
@@ -165,11 +163,7 @@ static void check_armed_packet(chanend c_stim_ep, chanend c_stim_au,
         unsafe
         {
             assert(*gp_inEpReady);
-            if ((unsigned) gp_pktBuffer != armed)
-            {
-                printstrln("Replaced the armed packet");
-                exit(1);
-            }
+            assert((unsigned) gp_pktBuffer == armed);
         }
     }
     Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, frames);
@@ -186,7 +180,9 @@ static void check_armed_packet(chanend c_stim_ep, chanend c_stim_au,
     Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET,
                                         firstSample + (firstFrames + (packets + 1) * frames) * NUM_USB_CHAN_IN);
 }
-#elif defined(TEST_PENDING)
+#endif
+
+#if !defined(TEST_ARMED)
 /* XUD has sent the packet but decouple has not received its completion.
  * A replacement here would be removed by the wrong completion. */
 static void check_pending_completion(chanend c_stim_ep, chanend c_stim_au, int frames)
@@ -205,11 +201,7 @@ static void check_pending_completion(chanend c_stim_ep, chanend c_stim_au, int f
     overflow(c_stim_au, frames);
     unsafe
     {
-        if (*gp_inEpReady)
-        {
-            printstrln("Rearmed before completion");
-            exit(1);
-        }
+        assert(!*gp_inEpReady);
     }
     Trigger_EP_Buffer(c_stim_ep, CMD_COMPLETION);
     Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
@@ -377,34 +369,15 @@ int stim(chanend c_stim_ep, chanend c_stim_au)
         prev_fill_level = 0;
     }
 
-    /* Leave a real data packet armed, not the initial silence packet.
-     * Stop polling for long enough for the producer to reuse its FIFO
-     * address. The endpoint must then hold the older retained packet. */
+    /* Repeat both checks after the rate change. The first packet can
+     * have a different length from the ones that follow it. */
     g_speed = pktSamplesPerChan << 16;
-    Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, currentPktSamples + pktSamplesPerChan);
-    total_samples_written_per_channel += currentPktSamples + pktSamplesPerChan;
+    int first = RAMP_START_VALUE + total_samples_written_per_channel * NUM_USB_CHAN_IN;
+    check_armed_packet(c_stim_ep, c_stim_au, first, currentPktSamples, pktSamplesPerChan);
     Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
-    unsafe {
-        assert(*gp_inEpReady && *gp_inEpLength == currentPktSamples * NUM_USB_CHAN_IN * SUBSLOT_SIZE_BYTES);
-    }
-
-    int overflows = 0;
-    GET_SHARED_GLOBAL(prev_fill_level, g_aud_to_host_fill_level);
-    while (overflows < 2)
-    {
-        Trigger_audiohub(c_stim_au, CMD_GEN_RAMP, pktSamplesPerChan);
-        total_samples_written_per_channel += pktSamplesPerChan;
-        GET_SHARED_GLOBAL(aud_to_host_buf_fill_level, g_aud_to_host_fill_level);
-        if (aud_to_host_buf_fill_level < prev_fill_level)
-            ++overflows;
-        prev_fill_level = aud_to_host_buf_fill_level;
-    }
-
-    /* The discarded packet must not be sent. Both retained packets must be. */
-    const int retainedStart = RAMP_START_VALUE
-            + (total_samples_written_per_channel - 2 * pktSamplesPerChan) * NUM_USB_CHAN_IN;
-    Trigger_EP_Buffer_ramp_start_offset(c_stim_ep, CMD_CHECK_RAMP_START_OFFSET, retainedStart);
-    Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_RAMP);
+    GET_SHARED_GLOBAL(aud_to_host_buf_fill_level, g_aud_to_host_fill_level);
+    assert(aud_to_host_buf_fill_level == 0);
+    check_pending_completion(c_stim_ep, c_stim_au, pktSamplesPerChan);
 #endif
     Trigger_EP_Buffer(c_stim_ep, CMD_CHECK_UNDERFLOW);
     GET_SHARED_GLOBAL(aud_to_host_buf_fill_level, g_aud_to_host_fill_level);
