@@ -1,6 +1,35 @@
 // Copyright 2026 XMOS LIMITED.
 // This Software is subject to the terms of the XMOS Public Licence: Version 1.
 #include "xua_unit_tests.h"
+#include "xud.h"
+
+extern XUD_BusSpeed_t g_curUsbSpeed;
+void GetADCCounts(unsigned samFreq, int *min, int *mid, int *max);
+
+static void check_packet_counts(XUD_BusSpeed_t speed, unsigned rate, int low, int nominal, int high)
+{
+    int min, mid, max;
+    XUD_BusSpeed_t saved = g_curUsbSpeed;
+    g_curUsbSpeed = speed;
+    GetADCCounts(rate, &min, &mid, &max);
+    g_curUsbSpeed = saved;
+    TEST_ASSERT_EQUAL_INT(low, min);
+    TEST_ASSERT_EQUAL_INT(nominal, mid);
+    TEST_ASSERT_EQUAL_INT(high, max);
+}
+
+void test_feedback_packet_counts(void)
+{
+    /* Only an exact number of samples per USB frame allows one fewer. */
+    check_packet_counts(XUD_SPEED_HS, 16000, 1, 2, 3);
+    check_packet_counts(XUD_SPEED_HS, 44100, 5, 5, 6);
+    check_packet_counts(XUD_SPEED_HS, 47999, 5, 5, 6);
+    check_packet_counts(XUD_SPEED_HS, 48000, 5, 6, 7);
+    check_packet_counts(XUD_SPEED_HS, 48001, 6, 6, 7);
+    check_packet_counts(XUD_SPEED_HS, 768000, 95, 96, 97);
+    check_packet_counts(XUD_SPEED_FS, 44100, 44, 44, 45);
+    check_packet_counts(XUD_SPEED_FS, 48000, 47, 48, 49);
+}
 
 void test_feedback_timestamp_wrap(void)
 {
