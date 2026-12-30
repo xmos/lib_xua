@@ -1,0 +1,14 @@
+# Stereo capture, 192 kHz. Exclude only failed assertion reporting.
+config scale false
+config tasks tile[0] 4
+config startmode single
+add loop xua_capture_word 2
+add loop xua_capture_packed 2
+add loop xua_capture_discard 2
+add exclusion printstr
+analyze endpoints handle_audio_request_entry handle_audio_request_restored
+set required - 2266 ns
+
+config startmode auto
+analyze function GetADCCounts
+set required - 612 ns

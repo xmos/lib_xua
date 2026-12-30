@@ -1,0 +1,9 @@
+# Stereo playback, 192 kHz.
+config scale false
+config tasks tile[0] 4
+config startmode single
+add loop xua_playback_16 2
+add loop xua_playback_packed 2
+add loop xua_playback_pad 2
+analyze endpoints handle_audio_request_entry handle_audio_request_restored
+set required - 1303 ns

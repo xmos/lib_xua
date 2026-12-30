@@ -20,7 +20,9 @@
 
 #include "random.h"
 
+#ifndef TEST_SEED
 #include "test_seed.h"
+#endif
 #ifndef TEST_SEED
 #error TEST_SEED not defined
 #define TEST_SEED 1234
@@ -30,6 +32,10 @@
 extern unsigned samplesOut[NUM_USB_CHAN_OUT];
 extern unsigned samplesIn[2][NUM_USB_CHAN_IN];
 #include "xua_audiohub_st.h"
+
+#if NUM_USB_CHAN_IN != 2 || NUM_USB_CHAN_OUT != 2
+#error The loop bounds in timing.xta require stereo playback and capture
+#endif
 
 #define TEST_SAMPLE_RATE_HZ            (DEFAULT_FREQ)
 #define TEST_USB_FRAME_RATE_HZ         (8000) //HS

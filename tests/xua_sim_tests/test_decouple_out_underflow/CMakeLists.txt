@@ -27,4 +27,11 @@ foreach(sample_rate IN ITEMS 48000 96000 192000)
                                        )
 endforeach()
 
+# The executable for test_decouple_timing.py. It has its own build, thus that
+# test and the functional test at 192 kHz do not build one target at the same time.
+set(APP_COMPILER_FLAGS_timing ${COMMON_FLAGS}
+                              -DDEFAULT_FREQ=192000
+                              -DTEST_SEED=1
+                              )
+
 XMOS_REGISTER_APP()
