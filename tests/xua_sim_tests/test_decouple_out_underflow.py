@@ -46,9 +46,8 @@ def do_test(test_file, options, capfd, test_seed, sample_rate):
 # - usb bus speed
 @pytest.mark.parametrize("sample_rate", [
     48000, 96000, 192000, "48000_16bit_mono_6",
-    # An odd number of 16-bit samples leaves the read pointer between two words
-    pytest.param("48000_16bit_mono_7",
-                 marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="lib_xua #575")),
+    # An odd number of 16-bit samples ends a packet between two words of the FIFO
+    "48000_16bit_mono_7",
 ])
 def test_decouple_out_underflow(test_file, options, capfd, test_seed, sample_rate):
     result = do_test(test_file, options, capfd, test_seed, sample_rate)

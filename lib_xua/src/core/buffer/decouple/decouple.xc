@@ -631,15 +631,16 @@ __builtin_unreachable();
         /* Handle any tail - incase a bad driver sent us a datalength not a multiple of chan count */
         if (aud_data_remaining_to_device)
         {
-            /* Round up to nearest word */
-            aud_data_remaining_to_device +=3 - (unpackState&0x3);
-            aud_data_remaining_to_device &= (~3);
-
-            /* Skip the rest of this malformed packet */
-            g_aud_from_host_rdptr += aud_data_remaining_to_device;
+            /* Skip the rest of this malformed packet. The 3 byte unpacking
+             * has read the bytes of its current word already. */
+            g_aud_from_host_rdptr += aud_data_remaining_to_device - (unpackState&0x3);
 
             aud_data_remaining_to_device = 0;
         }
+
+        /* The next packet starts at a word. A packet with an odd number of
+         * 2 byte samples ends between two words. */
+        g_aud_from_host_rdptr = (g_aud_from_host_rdptr + 3) & ~3;
 
         /* Wrap read pointer */
         if (g_aud_from_host_rdptr >= aud_from_host_fifo_end)

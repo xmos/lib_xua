@@ -38,6 +38,9 @@ UNRELEASED
   * FIXED:     Packed 24-bit USB audio playback left a byte of the previous
     sample in the least significant byte of two of each four samples.
   * FIXED:     Initialise the CS2100 fallback timer deadline in synchronous mode.
+  * FIXED:     16-bit USB audio playback with an odd number of channels could
+    stop with an exception, or play incorrect samples, after a packet with an
+    odd number of frames (#575).
   * FIXED:     Restarting USB audio playback could lose the first packet, or
     play samples from the previous stream when capture started first.
   * FIXED:     AudioHub could remain in the previous mode when switching
