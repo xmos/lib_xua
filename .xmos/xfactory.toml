@@ -1,0 +1,42 @@
+# Rules for xfactory on this repository. They are read from the base branch of
+# a pull request, so a pull request cannot change the rules it is judged by.
+
+# Let xfactory commit and push fixes for review comments to pull request branches.
+# Jenkins builds each fix on a scratch branch first.
+apply_fixes = true
+
+# Review threads on these paths always go to a person, and a fix that touches
+# one is held for approval.
+always_escalate = ["Jenkinsfile", ".xmos/**", ".github/**"]
+
+# Run the shared verifiers from the xskills checkout on the xfactory host.
+verifiers = true
+xskills_revision = "7f26621c87fe34b79d52a89f1006f0799cd90b15"
+
+# Run the advisory standards-based reviewer on the changed tests.
+reviewer = true
+reviewer_lenses = ["tests"]
+reviewer_budget_usd = 1.0
+
+# Which files are code for the xcore, and which are code for a host computer.
+[verifier_targets]
+xcore = [
+    "lib_xua/api/**",
+    "lib_xua/src/**",
+    "lib_xua/lib_build_info.cmake",
+    "examples/**/CMakeLists.txt",
+    "examples/**/src/**",
+    "tests/xua_sim_tests/**/CMakeLists.txt",
+    "tests/xua_sim_tests/**/src/**",
+    "tests/xua_sim_tests/shared/**",
+    "tests/xua_unit_tests/CMakeLists.txt",
+    "tests/xua_unit_tests/src/**",
+    "tests/xua_hw_tests/test_control/device/**",
+    "tests/xua_hw_tests/test_dfu/CMakeLists.txt",
+    "tests/xua_hw_tests/test_dfu/src/**",
+]
+host = [
+    "tests/**/*.py",
+    "tests/xua_hw_tests/test_control/host/**",
+    "host_usb_mixer_control/**",
+]
