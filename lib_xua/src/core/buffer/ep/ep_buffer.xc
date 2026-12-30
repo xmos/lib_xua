@@ -399,6 +399,7 @@ void XUA_Buffer_Ep(
         unsigned length;
 
         /* Wait for response from XUD and service relevant EP */
+#pragma xta label "xua_ep_select"
         select
         {
 #if (XUA_SPDIF_RX_EN || XUA_ADAT_RX_EN)
@@ -428,6 +429,7 @@ void XUA_Buffer_Ep(
 #endif
             /* Sample Freq or stream format update (e.g. channel count) from Endpoint 0 core */
             case inct_byref(c_aud_ctl, cmd):
+#pragma xta label "xua_ep_control"
             {
                 if(cmd == XUA_AUDCTL_SET_SAMPLE_FREQ)
                 {
@@ -544,6 +546,7 @@ void XUA_Buffer_Ep(
             /* SOF notification from XUD_Manager() */
 #pragma xta endpoint "xua_epbuf_sof_in"
             case inuint_byref(c_sof, u_tmp):
+#pragma xta label "xua_ep_sof"
 #if (XUA_SYNCMODE == XUA_SYNCMODE_SYNC)
                 unsigned usbSpeed;
                 GET_SHARED_GLOBAL(usbSpeed, g_curUsbSpeed);
@@ -649,6 +652,7 @@ void XUA_Buffer_Ep(
                     /* Update every 128 SOFs (16 ms at HS, 128 ms at FS). */
                     if(sofCount == 128)
                     {
+#pragma xta label "xua_ep_update"
                         sofCount = 0;
 
                         clocks = feedback_speed(clockcounter, masterClockFreq, mod_from_last_time,
@@ -680,6 +684,7 @@ void XUA_Buffer_Ep(
 #if (NUM_USB_CHAN_IN > 0)
             /* Sent audio packet DEVICE -> HOST */
             case XUD_SetData_Select(c_aud_in, ep_aud_in, result):
+#pragma xta label "xua_ep_in"
             {
                 /* Inform stream that buffer sent */
                 if ((result != XUD_RES_WAIT) || (XUD_USB_ISO_MAX_TXNS_PER_MICROFRAME == 1)) {
@@ -693,6 +698,7 @@ void XUA_Buffer_Ep(
 #if (NUM_USB_CHAN_IN == 0) || defined(UAC_FORCE_FEEDBACK_EP) && (XUA_SYNCMODE == XUA_SYNCMODE_ASYNC)
             /* Feedback Pipe */
             case XUD_SetData_Select(c_aud_fb, ep_aud_fb, result):
+#pragma xta label "xua_ep_feedback"
             {
                 XUD_BusSpeed_t busSpeed;
 
@@ -711,6 +717,7 @@ void XUA_Buffer_Ep(
 #endif
             /* Received Audio packet HOST -> DEVICE. Datalength written to length */
             case XUD_GetData_Select(c_aud_out, ep_aud_out, length, result):
+#pragma xta label "xua_ep_out"
             {
                 if ((result != XUD_RES_WAIT) || (XUD_USB_ISO_MAX_TXNS_PER_MICROFRAME == 1))
                 {
