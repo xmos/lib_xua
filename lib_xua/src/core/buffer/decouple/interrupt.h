@@ -79,7 +79,9 @@
   asm(ISSUE_MODE_SINGLE\
       ".align 4\n" \
       ".cc_top __"#f"_handler.function,__"#f"_handler\n" \
+      ".type __"#f"_handler, @function\n" \
       "__" #f "_handler:\n"  \
+      ".xtaendpoint \""#f"_entry\",\"\",\"" __FILE__ "\"," STRINGIFY(__LINE__) "\n" \
       "ENTSP_lu6 0\n" \
       "kentsp " #args "/2*2 + 20\n" \
       "__kent:" \
@@ -87,9 +89,11 @@
       load_args ## args (f) \
       "bl " #f "\n" \
       restore_state(f,args)       \
+      ".xtaendpoint \""#f"_restored\",\"\",\"" __FILE__ "\"," STRINGIFY(__LINE__) "\n" \
       "krestsp " #args "/2*2 + 20 \n" \
       "__kret:\n" \
       "kret\n" \
+      ".size __"#f"_handler, .-__"#f"_handler\n" \
       ".cc_bottom __"#f"_handler.function");
 
 #define register_interrupt_handler(f, args, nstackwords) \

@@ -131,6 +131,11 @@ unsigned g_input_stream_active = 0;
 unsigned g_any_stream_active_old = 0;
 unsigned g_any_stream_active_current = 0;
 
+/* Name the next instruction as an endpoint for the internal Timing Analysis
+ * tool (XTA). Use this where the compiler does not keep "#pragma xta endpoint":
+ * in a function that is inlined into a second inlined function. */
+#define XTA_ENDPOINT(name) asm(".xtaendpoint \"" name "\",\"\",\"" __FILE__ "\"," STRINGIFY(__LINE__))
+
 static inline void _send_sample_4(chanend c_mix_out, int ch)
 {
     int sample;
@@ -151,8 +156,10 @@ static inline void _send_sample_4(chanend c_mix_out, int ch)
     h |= (l >>29) & 0x7; // Note: This step is not required if we assume sample depth is 24bit (rather than 32bit)
                             // Note: We need all 32bits for Native DSD
 #endif
+    XTA_ENDPOINT("xua_decouple_playback_word");
     outuint(c_mix_out, h);
 #else
+    XTA_ENDPOINT("xua_decouple_playback_word");
     outuint(c_mix_out, sample);
 #endif
 }
@@ -209,6 +216,7 @@ void handle_audio_request(chanend c_mix_out)
 
     // OUT
 #if (NUM_USB_CHAN_OUT == 0)
+#pragma xta endpoint "xua_decouple_handshake"
     outuint(c_mix_out, underflowSample);
 #else
     int outSamps;
@@ -247,6 +255,7 @@ __builtin_unreachable();
                 /* Buffering not underflow condition send out some samples...*/
                 for(int i = 0; i < g_numUsbChan_Out; i++)
                 {
+#pragma xta label "xua_playback_16"
 #pragma xta endpoint "mixer_request"
                     int sample;
                     int mult;
@@ -294,6 +303,7 @@ __builtin_unreachable();
                  * so we do not currently make attempts to unroll */
                 for(int i = 0; i < g_numUsbChan_Out; i++)
                 {
+#pragma xta label "xua_playback_packed"
                     int sample;
                     int mult;
                     int h;
@@ -334,8 +344,10 @@ __builtin_unreachable();
                     }
                     {h, l} = macs(mult, sample, 0, 0);
                     h <<= 3;
+#pragma xta endpoint "xua_decouple_playback_packed"
                     outuint(c_mix_out, h);
 #else
+#pragma xta endpoint "xua_decouple_playback_packed"
                     outuint(c_mix_out, sample);
 #endif
                 }
@@ -353,6 +365,8 @@ __builtin_unreachable();
 
         for(int i = 0; i < NUM_USB_CHAN_OUT - g_numUsbChan_Out; i++)
         {
+#pragma xta label "xua_playback_pad"
+#pragma xta endpoint "xua_decouple_playback_pad"
             outuint(c_mix_out, 0);
         }
 
@@ -377,7 +391,9 @@ __builtin_unreachable();
 #endif
                 for(int i = 0; i < g_numUsbChan_In; i++)
                 {
+#pragma xta label "xua_capture_16"
                     /* Receive sample */
+#pragma xta endpoint "xua_decouple_capture_16"
                     int sample = inuint(c_mix_out);
 #if (INPUT_VOLUME_CONTROL == 1)
 #if (!XUA_IN_VOLUME_IN_MIXER)
@@ -415,7 +431,9 @@ __builtin_unreachable();
 #endif
                 for(int i = 0; i < channels; i++)
                 {
+#pragma xta label "xua_capture_word"
                     /* Receive sample */
+#pragma xta endpoint "xua_decouple_capture_word"
                     int sample = inuint(c_mix_out);
 #if(INPUT_VOLUME_CONTROL == 1)
 #if (!XUA_IN_VOLUME_IN_MIXER)
@@ -457,7 +475,9 @@ __builtin_unreachable();
 
                 for(int i = 0; i < g_numUsbChan_In; i++)
                 {
+#pragma xta label "xua_capture_packed"
                     /* Receive sample */
+#pragma xta endpoint "xua_decouple_capture_packed"
                     int sample = inuint(c_mix_out);
 #if (INPUT_VOLUME_CONTROL) && (!XUA_IN_VOLUME_IN_MIXER)
                     /* Apply volume */
@@ -506,6 +526,8 @@ __builtin_unreachable();
         /* Input any remaining channels - past this thread we always operate on max channel count */
         for(int i = 0; i < NUM_USB_CHAN_IN - g_numUsbChan_In; i++)
         {
+#pragma xta label "xua_capture_discard"
+#pragma xta endpoint "xua_decouple_capture_discard"
             inuint(c_mix_out);
         }
 
