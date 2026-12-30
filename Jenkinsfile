@@ -1,8 +1,9 @@
 // This file relates to internal XMOS infrastructure and should be ignored by external users
 
-@Library('xmos_jenkins_shared_library@v0.57.0') _
+@Library('xmos_jenkins_shared_library@experimental/integration') _
 
 getApproval()
+publishGitHubCheck(status: 'start')
 
 pipeline {
 
@@ -358,4 +359,10 @@ pipeline {
       }
     }
   } // stages
+
+  post {
+    always {
+      publishGitHubCheck()
+    }
+  }
 } // pipeline
