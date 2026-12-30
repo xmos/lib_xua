@@ -20,7 +20,7 @@ set(XMOS_SANDBOX_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../..)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../examples/deps.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../test_deps.cmake)
 
-set(APP_INCLUDES src)
+set(APP_INCLUDES src ${CMAKE_CURRENT_LIST_DIR}/../shared)
 
 set(COMMON_FLAGS -O3
                  -g

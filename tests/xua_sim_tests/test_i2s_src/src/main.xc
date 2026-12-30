@@ -19,6 +19,7 @@
 #include <timer.h>
 #include "xua.h"
 #include "xua_commands.h"
+#include "audiohub_stimulus.h"
 #include "src_mock.h"
 
 #define DEBUG_UNIT MAIN
@@ -77,25 +78,31 @@ static inline unsigned expected_channel_tag(unsigned ch)
 void generator(chanend c_checker, chanend c_out)
 {
     unsigned frame_count = 0;
+    unsigned playback[NUM_USB_CHAN_OUT];
+    unsigned capture[NUM_USB_CHAN_IN];
     int fail = 1;
 
-    while (1) {
-        (void)inuint(c_out);
-
-        for (unsigned i = 0; i < NUM_USB_CHAN_OUT; i++) {
-            outuint(c_out, SAMPLE(frame_count, expected_channel_tag(i)));
+    while (1)
+    {
+        for (unsigned i = 0; i < NUM_USB_CHAN_OUT; i++)
+        {
+            playback[i] = SAMPLE(frame_count, expected_channel_tag(i));
         }
+        audiohub_frame(c_out, playback, capture);
 
         fail = inuint(c_checker);
 
-        for (unsigned i = 0; i < NUM_USB_CHAN_IN; i++) {
-            outuint(c_checker, inuint(c_out));
+        for (unsigned i = 0; i < NUM_USB_CHAN_IN; i++)
+        {
+            outuint(c_checker, capture[i]);
         }
 
-        if (frame_count == TOTAL_TEST_FRAMES) {
+        if (frame_count == TOTAL_TEST_FRAMES)
+        {
             /* Wait for checker() to validate the final frame before reporting. */
             fail = inuint(c_checker);
-            if (!fail) {
+            if (!fail)
+            {
                 debug_printf("PASS\n");
             }
             outct(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ);

@@ -6,6 +6,7 @@
 #include <timer.h>
 #include "xua.h"
 #include "xua_commands.h" // Internal header, not part of lib_xua user API
+#include "audiohub_stimulus.h"
 
 #define TOTAL_TEST_FRAMES 100
 
@@ -42,87 +43,59 @@ void master_mode_clk_setup(void);
 const int i2s_tdm_mode = 2;
 
 
+#if !NO_STREAMS
 void send_audio_frames(chanend c_out, unsigned num_frames)
 {
-  unsigned frame_count = 0;
-  int underflow_word;
-  int i;
+    unsigned playback[NUM_USB_CHAN_OUT];
+    unsigned capture[NUM_USB_CHAN_IN];
 
-  while (1) {
-    underflow_word = inuint(c_out);
-    const int num_outs = NUM_USB_CHAN_OUT == 0 ? 1 : NUM_USB_CHAN_OUT;
-    for (i = 0; i < num_outs; i++) {
-      outuint(c_out, frame_count);
+    for (unsigned frame_count = 0; ; frame_count++)
+    {
+        for (int i = 0; i < NUM_USB_CHAN_OUT; i++)
+        {
+            playback[i] = frame_count;
+        }
+        audiohub_frame(c_out, playback, capture);
+        if (frame_count == num_frames)
+        {
+            return;
+        }
+        printf("Frame %d\n", frame_count);
     }
-    for (i = 0; i < NUM_USB_CHAN_IN; i++) {
-      inuint(c_out);
-    }
-    if (frame_count == num_frames) {
-      return;
-    }
-
-    printf("Frame %d\n", frame_count);
-    frame_count++;
-  }
 }
+#endif
 
-
+/* Report the command, then send it. The expected output has these lines
+ * between the lines that AudioHub prints. */
 void send_cmd(chanend c_out, unsigned cmd, unsigned val)
 {
-    inuint(c_out); // get and discard underflow word
-    outct(c_out, cmd);
     switch(cmd)
     {
-      case XUA_AUDCTL_SET_SAMPLE_FREQ:
-        printstr("sent XUA_AUDCTL_SET_SAMPLE_FREQ "); printintln(val);
-        outuint(c_out, val); // note 0x12345678 for DFU
-        break;
-      case XUA_AUD_SET_AUDIO_START:
-        outuint(c_out, 0);
-        outuint(c_out, val);
-        printstr("sent XUA_AUD_SET_AUDIO_START\n");
-        break;
-      case XUA_AUD_SET_AUDIO_STOP:
-        printstr("sent XUA_AUD_SET_AUDIO_STOP\n");
-        break;
-      default:
-        printstr("ERROR - incorrect command in send\n");
-        break;
+        case XUA_AUDCTL_SET_SAMPLE_FREQ:
+            printstr("sent XUA_AUDCTL_SET_SAMPLE_FREQ "); printintln(val);
+            audiohub_set_rate(c_out, val); // note 0x12345678 for DFU
+            break;
+        case XUA_AUD_SET_AUDIO_START:
+            printstr("sent XUA_AUD_SET_AUDIO_START\n");
+            audiohub_start(c_out, 0, val);
+            break;
+        case XUA_AUD_SET_AUDIO_STOP:
+            printstr("sent XUA_AUD_SET_AUDIO_STOP\n");
+            audiohub_stop(c_out);
+            break;
+        default:
+            printstr("ERROR - incorrect command in send\n");
+            break;
     }
-    chkct(c_out, XS1_CT_END);
-}
-
-void send_cmd_no_audio(chanend c_out, unsigned cmd, unsigned val)
-{
-    outct(c_out, cmd);
-    switch(cmd)
-    {
-      case XUA_AUDCTL_SET_SAMPLE_FREQ:
-        printstr("sent XUA_AUDCTL_SET_SAMPLE_FREQ "); printintln(val);
-        outuint(c_out, val); // note 0x12345678 for DFU
-        break;
-      case XUA_AUD_SET_AUDIO_START:
-        outuint(c_out, 0);
-        outuint(c_out, val);
-        printstr("sent XUA_AUD_SET_AUDIO_START\n");
-        break;
-      case XUA_AUD_SET_AUDIO_STOP:
-        printstr("sent XUA_AUD_SET_AUDIO_STOP\n");
-        break;
-      default:
-        printstr("ERROR - incorrect command in send\n");
-        break;
-    }
-    chkct(c_out, XS1_CT_END);
 }
 
 void generator(chanend c_out)
 {
 #if NO_STREAMS
-  send_cmd_no_audio(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, AUDIO_STOP_FOR_DFU); // We will now be in dummy deliver
-  send_cmd_no_audio(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, 44100); // send second SR change to make sure it can ignore it 
-  send_cmd_no_audio(c_out, XUA_AUD_SET_AUDIO_START, 24); // Send stream start to see if we ignore it
-  send_cmd_no_audio(c_out, XUA_AUD_SET_AUDIO_STOP, 0); // More to ignore
+  send_cmd(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, AUDIO_STOP_FOR_DFU); // We will now be in dummy deliver
+  send_cmd(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, 44100); // send second SR change to make sure it can ignore it
+  send_cmd(c_out, XUA_AUD_SET_AUDIO_START, 24); // Send stream start to see if we ignore it
+  send_cmd(c_out, XUA_AUD_SET_AUDIO_STOP, 0); // More to ignore
 #else
   send_audio_frames(c_out, 1); // Just send one frame to check we can do it in dummy_deliver
   send_cmd(c_out, XUA_AUD_SET_AUDIO_START, 16); // Exit idle mode - I2S now looping again, expect to see Init and Config
@@ -139,7 +112,7 @@ void generator(chanend c_out)
   send_audio_frames(c_out, 1);
   send_cmd(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, AUDIO_STOP_FOR_DFU); // make sure we can enter DFU from idle
   send_audio_frames(c_out, 5);
-  send_cmd(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, 44100); // send second SR change to make sure it can ignore it 
+  send_cmd(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ, 44100); // send second SR change to make sure it can ignore it
   send_audio_frames(c_out, 5);
   send_cmd(c_out, XUA_AUD_SET_AUDIO_STOP, 0); // Ignore this too
   send_cmd(c_out, XUA_AUD_SET_AUDIO_START, 0); // Ignore this too
