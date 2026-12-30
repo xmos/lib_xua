@@ -9,7 +9,6 @@ The first bit in both formats is the MSB of the oldest payload byte.
 import json
 from pathlib import Path
 
-import pytest
 import Pyxsim
 from Pyxsim import testers
 
@@ -17,10 +16,6 @@ from Pyxsim import testers
 SYNC = f"{0x8137EC52:032b}"
 PHASES = 32  # Stream starts in each format, 10 ns apart over one DSD clock period.
 WORDS = 4    # Test words of 32 bits that follow the sync word.
-
-
-class ChannelOffset(Exception):
-    """The known fault only: some streams start one clock period early on the left line."""
 
 
 class DsdReceiver(Pyxsim.SimThread):
@@ -57,8 +52,6 @@ def reference(channel, first):
     return "".join(f"{byte ^ n:08b}" for n in range(first, first + WORDS) for byte in pattern)
 
 
-# Both formats must start with the two lines aligned. Remove this mark with the correction.
-@pytest.mark.xfail(strict=True, raises=ChannelOffset, reason="lib_xua #657")
 def test_dsd_bit_order(options, capfd, tmp_path):
     testname = Path(__file__).stem
     binary = Path(__file__).parent / testname / "bin" / f"{testname}.xe"
@@ -99,6 +92,5 @@ def test_dsd_bit_order(options, capfd, tmp_path):
         if starts[0] != starts[1]:
             late.append((name, starts[1] - starts[0]))
 
-    if late and all(offset == 1 for _, offset in late):
-        raise ChannelOffset("Right line one clock period late: " + ", ".join(name for name, _ in late))
+    # Both lines must start on the same clock edge at each phase.
     assert not late, f"Right minus left sync edges: {late}"

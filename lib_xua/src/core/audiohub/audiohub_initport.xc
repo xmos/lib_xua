@@ -5,7 +5,6 @@
 
 #if (DSD_CHANS_DAC != 0)
 extern buffered out port:32 p_dsd_dac[DSD_CHANS_DAC];
-extern buffered out port:32 p_dsd_clk;
 #endif
 
 extern unsigned dsdMode;
@@ -84,8 +83,15 @@ void InitPorts_master(buffered _XUA_CLK_DIR port:32 p_lrclk, buffered _XUA_CLK_D
     } /* if (!dsdMode) */
     else
     {
-        /* p_dsd_clk must start high */
-        p_dsd_clk <: 0x80000000;
+        /* The DSD clock is free-running. Timestamp one bit at the initial
+         * level on a data port. Allow eight clocks to queue the same word
+         * of silence on both ports before the first payload. */
+        unsigned start = partout_timestamped(p_dsd_dac[0], 1, 0) + 8;
+#pragma loop unroll
+        for (int i = 0; i < DSD_CHANS_DAC; i++)
+        {
+            p_dsd_dac[i] @ start <: 0x69696969; // DSD silence, LSB first
+        }
     }
 #endif
 }
