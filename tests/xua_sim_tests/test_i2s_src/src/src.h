@@ -1,4 +1,4 @@
-// Copyright 2026 XMOS LIMITED.
+// Copyright 2026-2027 XMOS LIMITED.
 // This Software is subject to the terms of the XMOS Public Licence: Version 1.
 
 /* Minimal stub of `lib_src`'s 3x voice SRC interface (`src.h`) so `test_i2s_src`
