@@ -1,4 +1,4 @@
-# Copyright 2026 XMOS LIMITED.
+# Copyright 2026-2027 XMOS LIMITED.
 # This Software is subject to the terms of the XMOS Public Licence: Version 1.
 """Simulator integration tests for XUA_AudioHub()'s AUD_TO_USB_RATIO=3 SRC
 plumbing. Build the test binaries before running pytest, e.g. from
