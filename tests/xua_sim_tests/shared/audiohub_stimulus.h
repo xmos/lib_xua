@@ -20,6 +20,7 @@ static inline unsigned audiohub_request(chanend c)
 static inline void audiohub_reply(chanend c, const unsigned playback[], unsigned capture[])
 {
 #if (NUM_USB_CHAN_OUT > 0)
+#pragma loop unroll
     for (int i = 0; i < NUM_USB_CHAN_OUT; i++)
     {
         outuint(c, playback[i]);
@@ -27,6 +28,7 @@ static inline void audiohub_reply(chanend c, const unsigned playback[], unsigned
 #else
     outuint(c, 0);
 #endif
+#pragma loop unroll
     for (int i = 0; i < NUM_USB_CHAN_IN; i++)
     {
         capture[i] = inuint(c);
@@ -41,11 +43,20 @@ static inline unsigned audiohub_frame(chanend c, const unsigned playback[], unsi
     return underflow;
 }
 
-/* Each command returns when AudioHub is ready with the new configuration. */
+/* Start a command in place of a frame. In a build without USB audio
+ * channels, AudioHub makes no request and polls for a command. */
+static inline void audiohub_command(chanend c, unsigned command)
+{
+#if (NUM_USB_CHAN_OUT > 0) || (NUM_USB_CHAN_IN > 0)
+    audiohub_request(c);
+#endif
+    outct(c, command);
+}
+
+/* Each command returns when AudioHub has accepted it. */
 static inline void audiohub_set_rate(chanend c, unsigned hz)
 {
-    audiohub_request(c);
-    outct(c, XUA_AUDCTL_SET_SAMPLE_FREQ);
+    audiohub_command(c, XUA_AUDCTL_SET_SAMPLE_FREQ);
     outuint(c, hz);
     chkct(c, XS1_CT_END);
 }
@@ -53,10 +64,15 @@ static inline void audiohub_set_rate(chanend c, unsigned hz)
 /* dsd_mode is one of the DSD_MODE values in dsd_support.h. */
 static inline void audiohub_start(chanend c, unsigned dsd_mode, unsigned resolution)
 {
-    audiohub_request(c);
-    outct(c, XUA_AUD_SET_AUDIO_START);
+    audiohub_command(c, XUA_AUD_SET_AUDIO_START);
     outuint(c, dsd_mode);
     outuint(c, resolution);
+    chkct(c, XS1_CT_END);
+}
+
+static inline void audiohub_stop(chanend c)
+{
+    audiohub_command(c, XUA_AUD_SET_AUDIO_STOP);
     chkct(c, XS1_CT_END);
 }
 

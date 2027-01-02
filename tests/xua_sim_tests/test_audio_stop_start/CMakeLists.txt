@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 include($ENV{XMOS_CMAKE_PATH}/xcommon.cmake)
 
-set(APP_INCLUDES src)
+set(APP_INCLUDES src ${CMAKE_CURRENT_LIST_DIR}/../shared)
 set(COMMON_FLAGS 	-O2
 					-g
 					-report

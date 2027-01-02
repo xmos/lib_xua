@@ -6,6 +6,7 @@
 #include <timer.h>
 #include "xua.h"
 #include "xua_commands.h" // Internal header, not part of lib_xua user API
+#include "audiohub_stimulus.h"
 
 #define DEBUG_UNIT MAIN
 #include "debug_print.h"
@@ -99,49 +100,53 @@ clock clk_audio_mclk                = on tile[XUA_AUDIO_IO_TILE_NUM]: XS1_CLKBLK
 
 void generator(chanend c_checker, chanend c_out)
 {
-  unsigned frame_count = 0;
-  int underflow_word;
-  int fail = 1;
-  int i;
-  unsigned time;
+    unsigned frame_count = 0;
+    unsigned playback[NUM_USB_CHAN_OUT];
+    unsigned capture[NUM_USB_CHAN_IN];
+    int fail = 1;
+    int i;
+    unsigned time;
 
-  while (1) {
-    underflow_word = inuint(c_out);
+    while (1)
+    {
+#pragma loop unroll
+        for (i = 0; i < NUM_USB_CHAN_OUT; i++)
+        {
+            playback[i] = SAMPLE(frame_count, i);
+        }
+        audiohub_frame(c_out, playback, capture);
+
+        fail = inuint(c_checker);
 
 #pragma loop unroll
-    for (i = 0; i < NUM_USB_CHAN_OUT; i++) {
-      outuint(c_out, SAMPLE(frame_count, i));
+        for (i = 0; i < NUM_USB_CHAN_IN; i++)
+        {
+            outuint(c_checker, capture[i]);
+        }
+
+        if (frame_count == TOTAL_TEST_FRAMES)
+        {
+            if (!fail)
+            {
+                debug_printf("PASS\n");
+            }
+            outct(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ);
+            //inuint(c_out); //This causes the dfu_usb_server to be called with exception in slave mode so skip this - we are out of here anyhow
+
+            /* Give some time for AudioHub() to react to the command to stop accessing ports otherwise exit()
+             * will trap in the port destructors
+             * Note, this is a bit of a kludge since ideally program would completely shutdown, however, AudioHub
+             * has a while(1)
+             */
+            timer t;
+            t :> time;
+            t when timerafter(time + 1000) :> void;
+
+            exit(0);
+        }
+
+        frame_count++;
     }
-
-    fail = inuint(c_checker);
-
-#pragma loop unroll
-    for (i = 0; i < NUM_USB_CHAN_IN; i++) {
-      outuint(c_checker, inuint(c_out));
-    }
-
-
-    if (frame_count == TOTAL_TEST_FRAMES) {
-      if (!fail) {
-        debug_printf("PASS\n");
-      }
-      outct(c_out, XUA_AUDCTL_SET_SAMPLE_FREQ);
-      //inuint(c_out); //This causes the dfu_usb_server to be called with exception in slave mode so skip this - we are out of here anyhow
-
-    /* Give some time for AudioHub() to react to the command to stop accessing ports otherwise exit()
-     * will trap in the port destructors
-     * Note, this is a bit of a kludge since ideally program would completely shutdown, however, AudioHub
-     * has a while(1)
-     */
-      timer t;
-      t :> time;
-      t when timerafter(time + 1000) :> void;
-
-      exit(0);
-    }
-
-    frame_count++;
-  }
 }
 
 void checker(chanend c_checker, int disable)
