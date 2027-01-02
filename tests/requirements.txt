@@ -35,7 +35,7 @@ pyyaml==6.0.2
 # If this repository uses the setup functionality (e.g., script entry points)
 # of its own setup.py file, then this list must include an entry for that
 # setup.py file, e.g., '-e .' or '-e ./python' (without the quotes).
--e git+ssh://git@github.com/xmos/test_support.git@5825fa6dba9732b7412efc4868c4ed7a05ddfcdd#egg=test_support
+-e git+ssh://git@github.com/xmos/test_support.git@d32bfa7ccec35925f0299961ea525df4a0174c78#egg=test_support
 -e git+ssh://git@github.com/xmos/hardware_test_tools.git@adddab1c3186496e6683e82c9fe1f509111392bf#egg=hardware_test_tools
 -e git+ssh://git@github0.xmos.com/xmos-int/xtagctl.git@v2.0.0#egg=xtagctl
 
