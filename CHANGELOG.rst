@@ -42,6 +42,8 @@ UNRELEASED
     play samples from the previous stream when capture started first.
   * FIXED:     AudioHub could remain in the previous mode when switching
     between PCM and native DSD playback.
+  * FIXED:     The left DSD channel could start one bit before the right
+    channel. Both data ports now start on the same clock edge.
   * FIXED:     ``handle_audio_request()`` no longer runs the USB IN buffer code
     when ``NUM_USB_CHAN_IN`` is 0
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,
