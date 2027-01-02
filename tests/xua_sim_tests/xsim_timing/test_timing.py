@@ -26,6 +26,10 @@ def test_inline_endpoints():
         parse_endpoints(lines + [record(0, "reply", "0x18")], names)
     with pytest.raises(ValueError, match="Ambiguous"):
         parse_endpoints(lines + [record(0, "request", "0x30", 20)], names)
+    # The same relative filename and line in another directory is another site.
+    other = record(0, "request", "0x30").replace("compilation dir: /tmp", "compilation dir: /other")
+    with pytest.raises(ValueError, match="Ambiguous"):
+        parse_endpoints(lines + [other], names)
 
 
 def test_shared_code():

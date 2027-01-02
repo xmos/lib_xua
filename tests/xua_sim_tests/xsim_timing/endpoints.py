@@ -3,13 +3,14 @@
 """Resolve named XC I/O endpoints in the linked image."""
 
 from collections import defaultdict
+import os.path
 import re
 import subprocess
 
 
 _ENDPOINT = re.compile(
     r"tile\[(\d+)\], label: (.+?), pc: (0x[0-9a-fA-F]+), .*?"
-    r"filename: (.*), line number: (\d+), exists: (true|false)$"
+    r"compilation dir: (.*?), filename: (.*), line number: (\d+), exists: (true|false)$"
 )
 
 
@@ -24,11 +25,13 @@ def parse_endpoints(lines, names):
         match = _ENDPOINT.match(line.rstrip())
         if not match:
             continue
-        tile, label, pc, source, number, exists = match.groups()
+        tile, label, pc, directory, source, number, exists = match.groups()
         # XTA prefixes inlined copies with their call context.
         name = label.rsplit(",", 1)[-1]
         if name not in names or exists == "false":
             continue
+        # Relative filenames are only unique within their compilation directory.
+        source = os.path.normpath(os.path.join(directory, source))
         sites[name].add((source, number))
         key = int(tile), int(pc, 16)
         other = locations.setdefault(key, name)
