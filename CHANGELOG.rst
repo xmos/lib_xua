@@ -4,6 +4,8 @@ lib_xua change log
 UNRELEASED
 ----------
 
+  * CHANGED:   Reduced the time to calculate the number of samples in USB
+    audio capture packets at full speed and high speed.
   * CHANGED:   Reduced the time taken to calculate asynchronous USB audio
     feedback updates for both reference clock and MCLK sources.
   * CHANGED:   Improved the documentation of audio clock and port
