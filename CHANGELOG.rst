@@ -42,6 +42,18 @@ UNRELEASED
     play samples from the previous stream when capture started first.
   * FIXED:     AudioHub could remain in the previous mode when switching
     between PCM and native DSD playback.
+  * FIXED:     AudioHub restarted, and thus interrupted all audio, when the
+    first USB audio stream started or the last one stopped. This also
+    interrupted audio that does not come from USB, such as a mix of the audio
+    inputs. Without ``XUA_LOW_POWER_NON_STREAMING``, AudioHub now restarts
+    only when a playback stream changes the DSD mode or the sample resolution.
+    A build with DSD also restarts it, in PCM, when a capture stream starts
+    alone after native DSD playback.
+  * CHANGED:   AudioHub leaves DoP when the playback stream stops, also while
+    a capture stream is active. Decouple then sends PCM silence, which has no
+    DoP marker. Previously DoP ended only when the last stream stopped.
+  * FIXED:     A capture stream that started alone after native DSD playback
+    started AudioHub in native DSD. It now starts AudioHub in PCM.
   * FIXED:     ``handle_audio_request()`` no longer runs the USB IN buffer code
     when ``NUM_USB_CHAN_IN`` is 0
   * FIXED:     IN stream never leaving underflow, so only zeros are sent to the host,

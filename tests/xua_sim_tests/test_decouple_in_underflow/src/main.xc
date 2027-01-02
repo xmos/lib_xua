@@ -221,13 +221,16 @@ int Fake_XUA_AudioHub(chanend c_aud, chanend c_stim)
     unsigned time;
     t :> time;
 
-    // At the very start, a XUA_AUD_SET_AUDIO_START is expected from decoupler to set things going
-    t when timerafter(time + 1000) :> void; // Give decoupler time to start
-    unsigned command = DoSampleTransfer(c_aud, readBuffNo, underflowWord);
-    assert (command == XUA_AUD_SET_AUDIO_START && msg("Unexpected command"));
-    int dsdMode = inuint(c_aud);
-    int curSamRes_DAC = inuint(c_aud);
-    outct(c_aud, XS1_CT_END);
+    // With XUA_LOW_POWER_NON_STREAMING, decouple starts the audio hub when the first stream starts
+    if (XUA_LOW_POWER_NON_STREAMING)
+    {
+        t when timerafter(time + 1000) :> void; // Give decoupler time to start
+        unsigned command = DoSampleTransfer(c_aud, readBuffNo, underflowWord);
+        assert (command == XUA_AUD_SET_AUDIO_START && msg("Unexpected command"));
+        int dsdMode = inuint(c_aud);
+        int curSamRes_DAC = inuint(c_aud);
+        outct(c_aud, XS1_CT_END);
+    }
 
 
     while(1)

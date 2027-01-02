@@ -130,6 +130,17 @@ unsigned g_output_stream_active = 0;
 unsigned g_input_stream_active = 0;
 unsigned g_any_stream_active_old = 0;
 unsigned g_any_stream_active_current = 0;
+static unsigned g_input_stream_active_old = 0;
+
+/* The DSD mode and the playback sample resolution of the audio hub. It
+ * starts with those of the first playback format. */
+static unsigned g_audio_dsdMode = DSD_MODE_OFF;
+static unsigned g_audio_sampRes = STREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS;
+#if (DSD_CHANS_DAC > 0)
+/* All ones passes the underflow word of the audio hub back to it. Zero
+ * replaces that word with PCM silence, which has no DoP marker. */
+unsigned g_out_underflow_mask = 0;
+#endif
 
 /* Name the next instruction as an endpoint for the internal Timing Analysis
  * tool (XTA). Use this where the compiler does not keep "#pragma xta endpoint":
@@ -224,6 +235,10 @@ void handle_audio_request(chanend c_mix_out)
     {
 #pragma xta endpoint "out_underflow"
         /* We're still pre-buffering, send out 0 samps */
+#if (DSD_CHANS_DAC > 0)
+        /* Without a playback stream, an audio hub in DoP must go back to PCM */
+        underflowSample &= g_out_underflow_mask;
+#endif
         for(int i = 0; i < NUM_USB_CHAN_OUT; i++)
         {
             outuint(c_mix_out, underflowSample);
@@ -697,19 +712,77 @@ static inline void SetupZerosSendBuffer(XUD_ep aud_to_host_usb_ep, unsigned samp
 #endif
 
 
+/* Send a command to the audio hub only when it must restart. A restart
+ * configures the audio hardware again, thus it interrupts all audio. That
+ * includes audio that does not come from USB, for example a mix of the
+ * audio inputs on the audio outputs. */
 static void check_and_signal_stream_event_to_audio(chanend c_mix_out, unsigned dsdMode, unsigned sampResOut)
 {
+    /* The command to send, if one is necessary. Not more than one is set.
+     * start: restart the audio hub with g_audio_dsdMode and g_audio_sampRes.
+     * stop: stop the audio hub until the next start command. Only a
+     * low-power build sends this command. */
+    unsigned start = 0, stop = 0;
+
+    unsigned inputStarted = g_input_stream_active && !g_input_stream_active_old;
+    g_input_stream_active_old = g_input_stream_active;
+
+    if(g_output_stream_active)
+    {
+        /* A playback stream with a new DSD mode or sample resolution. This
+         * includes a direct change between PCM and native DSD alternate
+         * settings. No other playback start causes a command: the audio hub
+         * selects DoP from the markers in the samples. */
+        if((dsdMode != g_audio_dsdMode) || (sampResOut != g_audio_sampRes))
+        {
+            g_audio_dsdMode = dsdMode;
+            g_audio_sampRes = sampResOut;
+            start = 1;
+        }
+    }
+    else if((DSD_CHANS_DAC > 0) && inputStarted && (g_audio_dsdMode == DSD_MODE_NATIVE))
+    {
+        /* A capture stream starts without a playback stream. The audio hub
+         * stays in native DSD after a playback stream stops, and it does
+         * not capture in a DSD mode. Start it again in PCM. */
+        g_audio_dsdMode = DSD_MODE_OFF;
+        start = 1;
+    }
+
+#if (DSD_CHANS_DAC > 0)
+    /* The audio hub selects DoP itself and decouple does not know that mode.
+     * During a playback stream, the underflow word keeps a DoP marker, thus
+     * late data does not end DoP. Without a playback stream, PCM silence
+     * ends it. Native DSD continues with its own silence until a start
+     * command selects PCM. */
+    g_out_underflow_mask = (g_output_stream_active || (g_audio_dsdMode != DSD_MODE_OFF)) ? ~0 : 0;
+#endif
+
     /* We do OR logic so audio hub is sent info about whether *ANY* stream is active or not */
     g_any_stream_active_current = g_input_stream_active || g_output_stream_active;
-    if(g_any_stream_active_current != g_any_stream_active_old)
+    if(XUA_LOW_POWER_NON_STREAMING && (g_any_stream_active_current != g_any_stream_active_old))
     {
-        /* Forward stream active command to audio if needed - this will cause the audio loop to break */
-        inuint(c_mix_out);
+        /* The audio hub stops while no stream is active */
         if(g_any_stream_active_current)
         {
+            start = 1;
+        }
+        else
+        {
+            stop = 1;
+        }
+    }
+    g_any_stream_active_old = g_any_stream_active_current;
+
+    if(start || stop)
+    {
+        /* Wait for the audio code to request samples and respond with command - this will cause the audio loop to break */
+        inuint(c_mix_out);
+        if(start)
+        {
             outct(c_mix_out, XUA_AUD_SET_AUDIO_START);
-            outuint(c_mix_out, dsdMode);
-            outuint(c_mix_out, sampResOut);
+            outuint(c_mix_out, g_audio_dsdMode);
+            outuint(c_mix_out, g_audio_sampRes);
         }
         else
         {
@@ -717,20 +790,7 @@ static void check_and_signal_stream_event_to_audio(chanend c_mix_out, unsigned d
         }
         chkct(c_mix_out, XS1_CT_END);
     }
-    g_any_stream_active_old = g_any_stream_active_current;
 }
-
-#ifdef NATIVE_DSD
-/* Restart the audio loop in a new DSD mode while streams stay active */
-static void signal_dsd_mode_to_audio(chanend c_mix_out, unsigned dsdMode, unsigned sampResOut)
-{
-    inuint(c_mix_out);
-    outct(c_mix_out, XUA_AUD_SET_AUDIO_START);
-    outuint(c_mix_out, dsdMode);
-    outuint(c_mix_out, sampResOut);
-    chkct(c_mix_out, XS1_CT_END);
-}
-#endif
 
 #pragma unsafe arrays
 void XUA_Buffer_Decouple(chanend c_mix_out
@@ -773,7 +833,7 @@ void XUA_Buffer_Decouple(chanend c_mix_out
     xc_ptr aud_to_host_zeros = t;
 
     /* Stream format vars */
-    int dataFormatOut, sampResOut;
+    int dataFormatOut, sampResOut = STREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS;
     int dsdMode = DSD_MODE_OFF;
     int dataFormatIn, usbSpeed;
 
@@ -980,7 +1040,6 @@ void XUA_Buffer_Decouple(chanend c_mix_out
 #endif
 
 #ifdef NATIVE_DSD
-                unsigned prevDsdMode = dsdMode;
                 if(dataFormatOut == UAC_FORMAT_TYPEI_RAW_DATA)
                 {
                     dsdMode = DSD_MODE_NATIVE;
@@ -989,15 +1048,7 @@ void XUA_Buffer_Decouple(chanend c_mix_out
                 {
                     dsdMode = DSD_MODE_OFF;
                 }
-
-                /* The host can change directly between PCM and native DSD
-                 * alternate settings. The audio loop must then restart. */
-                if(g_output_stream_active && (dsdMode != prevDsdMode))
-                {
-                    signal_dsd_mode_to_audio(c_mix_out, dsdMode, sampResOut);
-                }
 #endif
-                /* Wait for the audio code to request samples and respond with command */
                 g_output_stream_active = 1;
                 check_and_signal_stream_event_to_audio(c_mix_out, dsdMode, sampResOut);
 
@@ -1018,9 +1069,10 @@ void XUA_Buffer_Decouple(chanend c_mix_out
 #if (NUM_USB_CHAN_OUT > 0)
                 if (!g_any_stream_active_current)
                 {
-                    /* AudioHub has stopped before it played the samples that are
-                     * still queued. Discard them. If they stay, AudioHub plays
-                     * them when capture starts it again, before playback starts. */
+                    /* No stream is active. Discard the samples that are still
+                     * queued. With XUA_LOW_POWER_NON_STREAMING the audio hub has
+                     * stopped before it played them. If they stay, it plays them
+                     * when capture starts it again, before playback starts. */
                     xc_ptr wrPtr;
                     GET_SHARED_GLOBAL(wrPtr, g_aud_from_host_wrptr);
                     SET_SHARED_GLOBAL(g_aud_from_host_rdptr, wrPtr);

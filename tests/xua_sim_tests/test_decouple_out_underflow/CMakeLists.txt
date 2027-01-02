@@ -34,4 +34,24 @@ set(APP_COMPILER_FLAGS_timing ${COMMON_FLAGS}
                               -DTEST_SEED=1
                               )
 
+# With this option the audio hub stops while no stream is active
+set(APP_COMPILER_FLAGS_48000_low_power ${COMMON_FLAGS}
+                                       -DDEFAULT_FREQ=48000
+                                       -DXUA_LOW_POWER_NON_STREAMING=1
+                                       )
+
+# With DSD the audio hub gets PCM silence, not its underflow word, while no playback stream is active
+set(APP_COMPILER_FLAGS_48000_dsd ${COMMON_FLAGS}
+                                 -DDEFAULT_FREQ=48000
+                                 -DDSD_CHANS_DAC=2
+                                 -DPORT_DSD_DAC0=XS1_PORT_1F
+                                 -DPORT_DSD_DAC1=XS1_PORT_1G
+                                 -DPORT_DSD_CLK=XS1_PORT_1H
+                                 )
+
+# Both options: the last stream stops the audio hub, then capture starts alone
+set(APP_COMPILER_FLAGS_48000_dsd_low_power ${APP_COMPILER_FLAGS_48000_dsd}
+                                           -DXUA_LOW_POWER_NON_STREAMING=1
+                                           )
+
 XMOS_REGISTER_APP()
