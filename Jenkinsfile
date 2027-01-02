@@ -239,7 +239,8 @@ pipeline {
                       // XEs for MIDI tests are shared, so need to be built first
                       sh 'xmake -C build test_midi_loopback test_midi_xs2 test_midi_xs3'
 
-                      sh "pytest -v -n auto --junitxml=pytest_sim.xml"
+                      // A PR build uses the smoke level, which has no random stimuli
+                      sh "pytest -v -n auto --junitxml=pytest_sim.xml --level ${params.TEST_LEVEL == 'smoke' ? 'smoke' : 'default'}"
                     }
 
                     dir("xua_unit_tests") {
