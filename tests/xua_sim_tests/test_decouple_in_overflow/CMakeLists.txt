@@ -39,4 +39,10 @@ set(APP_COMPILER_FLAGS_packed_second_format ${COMMON_FLAGS}
     -DSTREAM_FORMAT_INPUT_2_RESOLUTION_BITS=24
     -DHS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES=3 -DFS_STREAM_FORMAT_INPUT_2_SUBSLOT_BYTES=3)
 
+# Give each scenario its own target so pytest workers can build them in parallel.
+foreach(config IN ITEMS 192000 packed)
+    set(APP_COMPILER_FLAGS_${config}_armed ${APP_COMPILER_FLAGS_${config}} -DTEST_ARMED=1)
+    set(APP_COMPILER_FLAGS_${config}_pending ${APP_COMPILER_FLAGS_${config}} -DTEST_PENDING=1)
+endforeach()
+
 XMOS_REGISTER_APP()
