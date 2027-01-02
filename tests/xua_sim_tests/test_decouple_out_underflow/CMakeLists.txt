@@ -34,4 +34,12 @@ set(APP_COMPILER_FLAGS_timing ${COMMON_FLAGS}
                               -DTEST_SEED=1
                               )
 
+# 16-bit mono playback: six frames end a packet at a word of the FIFO, seven do not
+foreach(frames IN ITEMS 6 7)
+    set(APP_COMPILER_FLAGS_48000_16bit_mono_${frames} ${COMMON_FLAGS}
+                                                      -DDEFAULT_FREQ=48000
+                                                      -DMONO_16BIT_FRAMES=${frames}
+                                                      )
+endforeach()
+
 XMOS_REGISTER_APP()
