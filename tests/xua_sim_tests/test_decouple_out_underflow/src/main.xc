@@ -50,11 +50,13 @@ typedef enum
     CHECK_STATIC = 100,
     CHECK_RAMP = 101,
     CHECK_COMMAND = 102,
+    CHECK_MONO = 103,
 } CheckType_t;
 
 typedef enum
 {
     GEN_RAMP = 200,
+    GEN_MONO = 201,
 } GenType_t;
 
 void CheckBuffer(unsigned buffer[length], size_t length, CheckType_t checkType, unsigned checkData)
@@ -85,6 +87,11 @@ void CheckBuffer(unsigned buffer[length], size_t length, CheckType_t checkType, 
             }
            break;
 
+        case CHECK_MONO:
+            assert(buffer[0] == (checkData << 16));
+            assert(buffer[1] == 0);
+            break;
+
         default:
             assert(0 && msg("Bad command in CheckBuffer"));
             break;
@@ -101,11 +108,11 @@ static void checkAudio(chanend c_stim_au, CheckType_t type, int expected)
 
 /* Start or stop one stream. The audio hub gets a command only when the first
  * stream starts or the last stream stops. */
-static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int audioCommand)
+static void setStreamFormat(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int slotBytes, int audioCommand)
 {
     SET_SHARED_GLOBAL(g_formatChange_NumChans, numChans);
-    SET_SHARED_GLOBAL(g_formatChange_SubSlot, SUBSLOT_SIZE_BYTES);
-    SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * SUBSLOT_SIZE_BYTES);
+    SET_SHARED_GLOBAL(g_formatChange_SubSlot, slotBytes);
+    SET_SHARED_GLOBAL(g_formatChange_SampRes, 8 * slotBytes);
     SET_SHARED_GLOBAL(g_formatChange_DataFormat, UAC_FORMAT_TYPEI_PCM);
     SET_SHARED_GLOBAL(g_streamChangeOngoing, cmd);
     SET_SHARED_GLOBAL(g_streamChange_flag, cmd);
@@ -115,6 +122,11 @@ static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChan
     if (audioCommand != XUA_AUDCTL_NO_COMMAND)
         checkAudio(c_stim_au, CHECK_COMMAND, audioCommand);
     chkct(c_aud_ctl, XS1_CT_END);
+}
+
+static void setStream(chanend c_stim_au, chanend c_aud_ctl, int cmd, int numChans, int audioCommand)
+{
+    setStreamFormat(c_stim_au, c_aud_ctl, cmd, numChans, SUBSLOT_SIZE_BYTES, audioCommand);
 }
 
 static void playback(chanend c_stim_au, chanend c_aud_ctl, int start)
@@ -330,6 +342,31 @@ int stim(chanend c_stim_ep, chanend c_stim_au, chanend c_aud_ctl)
         checkAudio(c_stim_au, CHECK_RAMP, firstSample);
     }
 
+#ifdef MONO_16BIT_FRAMES
+    /* Change to 16-bit mono while capture is active. With an odd number of
+     * frames, a packet ends between two words of the FIFO. Each second
+     * packet also has one stray byte after its frames, as a bad host can
+     * send. The ramp must continue after a packet of each type. */
+    setStreamFormat(c_stim_au, c_aud_ctl, XUA_AUDCTL_SET_STREAM_OUTPUT_START, 1, 2, XUA_AUDCTL_NO_COMMAND);
+    {
+        int bytes = 0;
+        for (int packet = 0; bytes < OUT_BUFFER_PREFILL; ++packet)
+        {
+            const int packetBytes = MONO_16BIT_FRAMES * 2 + (packet & 1);
+            c_stim_ep <: (int)GEN_MONO;
+            c_stim_ep <: packetBytes;
+            bytes += ((packetBytes + 3) & ~3) + 4;
+            t :> time;
+            t when timerafter(time + STIM_AUDIO_DELAY) :> void;
+        }
+        checkAudio(c_stim_au, CHECK_STATIC, UNDERFLOW_WORD);
+        for (int i = 0; i <= 2 * MONO_16BIT_FRAMES; ++i)
+        {
+            checkAudio(c_stim_au, CHECK_MONO, 0x7fff + i);
+        }
+    }
+#endif
+
     c_stim_au <: -1;
     printstr("PASS\n");
     exit(0);
@@ -423,6 +460,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim)
     t :> time;
     GenType_t genType;
     int rampVal = 0;
+    unsigned monoVal = 0x7fff;
     size_t i = 0;
     unsigned * unsafe p_outAudioBuff;
 
@@ -443,8 +481,7 @@ int Fake_XUA_Buffer_Ep(chanend c_stim)
         c_stim :> genType;
         c_stim :> pktLength; // Packet length in bytes
 
-        /* Only one command currenly supported */
-        assert(genType == GEN_RAMP);
+        assert(genType == GEN_RAMP || genType == GEN_MONO);
 
         /* Wait for decouple to mark EP as ready */
         unsafe{
@@ -459,10 +496,21 @@ int Fake_XUA_Buffer_Ep(chanend c_stim)
         write_via_xc_ptr(aud_from_host_buffer, pktLength); // aud_from_host_buffer is gp_pktBuffer--
 
         /* Populate buffer with data - emulating XUD */
-        for(int i = 0; i < pktLength/sizeof(int); i++)
-        unsafe
+        if (genType == GEN_MONO)
         {
-            *(gp_pktBuffer++) = rampVal++;
+            /* One 16-bit sample for each frame. A stray byte has no data. */
+            for (int i = 0; i < pktLength / 2; ++i)
+            {
+                write_short_via_xc_ptr_indexed(aud_from_host_buffer + 4, i, monoVal++);
+            }
+        }
+        else
+        {
+            for(int i = 0; i < pktLength/sizeof(int); i++)
+            unsafe
+            {
+                *(gp_pktBuffer++) = rampVal++;
+            }
         }
 
         /* Wait some time emulating delay before receiving packet */

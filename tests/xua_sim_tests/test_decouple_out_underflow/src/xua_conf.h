@@ -20,6 +20,8 @@
 
 /* Required so that full 32bit result of volume control is used - otherwise breaks our test ramps */
 #define HS_STREAM_FORMAT_OUTPUT_1_RESOLUTION_BITS 32
+#define HS_STREAM_FORMAT_OUTPUT_2_RESOLUTION_BITS 16
+#define HS_STREAM_FORMAT_OUTPUT_2_CHAN_COUNT 1
 
 #ifndef MCLK_441
 #define MCLK_441                (512 * 44100)
