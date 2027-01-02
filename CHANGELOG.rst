@@ -26,8 +26,10 @@ UNRELEASED
     than two packets were queued before an IN token, for example when the
     first IN token of a stream was late. The stream now keeps the two newest
     packets and leaves underflow at that token.
-  * FIXED:     USB audio capture could repeat or reorder samples after a FIFO
-    overflow. Recovery now retains the two newest complete packets in order.
+  * FIXED:     USB audio capture could repeat or reorder samples, or send
+    silence, after a FIFO overflow. The packet that XUD has is now sent
+    unchanged, and the stream then continues in order with the two newest
+    complete packets.
   * FIXED:     The USB audio IN FIFO could accept a packet that was up to three
     bytes larger than its free space, when the packet was not a whole number
     of words (possible with two-byte and three-byte subslots).
